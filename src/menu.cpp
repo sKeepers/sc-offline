@@ -36,7 +36,7 @@ static IDXGISwapChain*         g_swap;
 static ID3D11RenderTargetView* g_rtv;
 static UINT                    g_resizeW, g_resizeH;
 
-constexpr int kMenuW = 600, kMenuH = 900;
+constexpr int kMenuW = 780, kMenuH = 900;
 
 static void CreateRenderTarget() {
     ID3D11Texture2D* back = nullptr;
@@ -130,21 +130,30 @@ static void ShowMenu(bool show) {
     }
 }
 
-static bool ContainsNoCase(const char* s, const char* needle, size_t n) {
-    for (; *s; ++s) {
-        size_t i = 0;
-        while (i < n && s[i] && tolower(static_cast<unsigned char>(s[i])) == tolower(static_cast<unsigned char>(needle[i]))) ++i;
-        if (i == n) return true;
-    }
-    return false;
+static std::wstring FoldUtf8(const char* text) {
+    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, nullptr, 0);
+    if (n <= 1) return {};
+    std::wstring wide(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, wide.data(), n);
+    wide.pop_back();
+    const int size = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
+        wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr, 0);
+    if (size <= 0) return wide;
+    std::wstring folded(size, L'\0');
+    LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, wide.data(),
+        static_cast<int>(wide.size()), folded.data(), size, nullptr, nullptr, 0);
+    return folded;
 }
 
 bool MatchesFilter(const char* name, const char* filter) {
-    for (const char* p = filter; *p; ) {
-        p += strspn(p, " _");
-        const size_t n = strcspn(p, " _");
-        if (n && !ContainsNoCase(name, p, n)) return false;
-        p += n;
+    const std::wstring haystack = FoldUtf8(name), query = FoldUtf8(filter);
+    for (size_t at = 0; at < query.size();) {
+        at = query.find_first_not_of(L" _", at);
+        if (at == std::wstring::npos) break;
+        const size_t end = query.find_first_of(L" _", at);
+        if (haystack.find(query.substr(at, end - at)) == std::wstring::npos) return false;
+        if (end == std::wstring::npos) break;
+        at = end;
     }
     return true;
 }
@@ -245,7 +254,8 @@ static void LoadFonts() {
     ImGuiIO& io = ImGui::GetIO();
     char dir[MAX_PATH] = "C:\\Windows";
     GetWindowsDirectoryA(dir, sizeof(dir));
-    static const char* const kFonts[] = { "bahnschrift.ttf", "segoeui.ttf" };
+    // Segoe UI includes Cyrillic; ImGui 1.92 loads glyphs on demand.
+    static const char* const kFonts[] = { "segoeui.ttf", "bahnschrift.ttf" };
     ImFont* font = nullptr;
     for (const char* name : kFonts) {
         char path[MAX_PATH];
@@ -404,27 +414,27 @@ void PrettyBuildName(char* out, size_t n, const char* name) {
 // =============================================================================================
 
 static void DrawMenuTab() {
-    SectionHeading("Background");
+    SectionHeading("Фон");
     if (g_bgSrv) {
-        ImGui::Checkbox("Show background image", &g_bgShow);
+        ImGui::Checkbox("Показывать фоновое изображение", &g_bgShow);
         ImGui::BeginDisabled(!g_bgShow);
         ImGui::SetNextItemWidth(-1);
-        ImGui::SliderInt("##dark", &g_bgDarkness, 20, 95, "Darkness %d%%");
+        ImGui::SliderInt("##dark", &g_bgDarkness, 20, 95, "Затемнение %d%%");
         if (static_cast<float>(g_bgW) / g_bgH > 0.7f) {
             ImGui::SetNextItemWidth(-1);
-            ImGui::SliderFloat("##pos", &g_bgPosition, 0.0f, 1.0f, "Image position");
-            ImGui::SetItemTooltip("The menu is taller than the picture is wide. Slide to choose which part shows.");
+            ImGui::SliderFloat("##pos", &g_bgPosition, 0.0f, 1.0f, "Положение изображения");
+            ImGui::SetItemTooltip("Выберите ползунком, какую часть изображения показывать в меню.");
         }
         ImGui::EndDisabled();
         Hint(g_bgPath);
     } else {
-        Hint("To use a background image, save it as menu_background.png (or .jpg) here, then restart the game:");
+        Hint("Для своего фона сохраните здесь menu_background.png (или .jpg) и перезапустите игру:");
         ImGui::TextWrapped("%s", g_bgPath[0] ? g_bgPath : "data\\menu_background.png");
     }
 
-    SectionHeading("About");
-    Hint(SCO_TITLE " is a work in progress, " SCO_BASED_ON ".");
-    Hint("Bug reports: github.com/scubamount/sc-offline/issues");
+    SectionHeading("О программе");
+    Hint(SCO_TITLE " — проект в разработке, " SCO_BASED_ON ".");
+    Hint("Сообщения об ошибках: github.com/scubamount/sc-offline/issues");
 }
 
 // =============================================================================================
@@ -502,7 +512,7 @@ static bool DrawMenu() {
             first = false;
             if (ImGui::BeginTabItem(label.c_str(), nullptr, flags)) { body([&] { DrawPluginTab(t, frame); }); ImGui::EndTabItem(); }
         }
-        if (ImGui::BeginTabItem("Menu", nullptr, first ? ImGuiTabItemFlags_SetSelected : 0)) { body([&] { DrawMenuTab(); }); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem("Меню", nullptr, first ? ImGuiTabItemFlags_SetSelected : 0)) { body([&] { DrawMenuTab(); }); ImGui::EndTabItem(); }
         ImGui::EndTabBar();
     }
     DrawStatusStrip(statusHeight);
@@ -618,6 +628,7 @@ static DWORD WINAPI MenuThread(LPVOID) {
     if (SUCCEEDED(com)) CoUninitialize();
 
     bool visible = false, wasDown = false;
+    ULONGLONG nextDiagnosticRequest = 0;
     for (;;) {
         // Take ImGui back from a request the game thread hasn't started; let one it has finish.
         InterlockedCompareExchange(&g_frameState, Frame_Idle, Frame_Wanted);
@@ -630,6 +641,23 @@ static DWORD WINAPI MenuThread(LPVOID) {
         }
         // M is the product's own key (reserved in sco.ui): plugins can't bind it.
         const bool down = (GetAsyncKeyState('M') & 0x8000) != 0;
+        // Local test helper: a one-shot request opens the same UI as M. It never
+        // spawns an actor or executes an AI order, and is absent in normal use.
+        const ULONGLONG now = GetTickCount64();
+        if (now >= nextDiagnosticRequest) {
+            nextDiagnosticRequest = now + 500;
+            char request[MAX_PATH];
+            if (DataFilePath(request, MAX_PATH, "menu-open.request") &&
+                GetFileAttributesA(request) != INVALID_FILE_ATTRIBUTES && DeleteFileA(request)) {
+                // Expose the diagnostic menu as a separate targetable app window.
+                // Normal M-opened menus keep their original tool-window style.
+                const LONG_PTR style = GetWindowLongPtrW(g_wnd, GWL_EXSTYLE);
+                SetWindowLongPtrW(g_wnd, GWL_EXSTYLE, (style & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW);
+                visible = true;
+                ShowMenu(true);
+                Log("[menu] local diagnostic open request consumed");
+            }
+        }
         const bool typing = visible && GetForegroundWindow() == g_wnd && ImGui::GetIO().WantTextInput;
         g_typing = typing;
         if (down && !wasDown && !typing && OurProcessHasFocus()) { visible = !visible; ShowMenu(visible); }

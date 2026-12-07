@@ -198,21 +198,21 @@ struct HookSpec {
 };
 
 static const HookSpec kHooks[] = {
-    { "inventory filter validator",
+    { "Проверка фильтров инвентаря",
       "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 20 49 89 50 28 49 8B F8 41 8B 41 1C 48 8B DA",
       5, reinterpret_cast<void*>(&Hook_ValidateFilter), reinterpret_cast<void**>(&g_origValidateFilter), nullptr },
-    { "inventory projection validator",
+    { "Проверка проекций инвентаря",
       "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8D 05 ?? ?? ?? ?? 49 8B F0",
       5, reinterpret_cast<void*>(&Hook_ValidateProjection), reinterpret_cast<void**>(&g_origValidateProjection), nullptr },
-    { "hangar elevator crash guard",
+    { "Защита от сбоя лифта ангара",
       "48 89 5C 24 08 48 89 74 24 18 48 89 7C 24 20 55 48 8D AC 24 70 FE FF FF 48 81 EC 90 02 00 00 49 8B 00 49 8B F8",
       5, reinterpret_cast<void*>(&Hook_InstanceGroupQuery), reinterpret_cast<void**>(&g_origInstanceGroupQuery),
       &PrepareInstanceGroupQuery },
-    { "fleet manager ship list (offline)",
+    { "Локальный список кораблей",
       "40 55 56 41 56 48 8D AC 24 00 FF FF FF 48 81 EC 00 02 00 00 4C 8B F1 48 8B F2 48 83 C1 08 E8",
       5, reinterpret_cast<void*>(&Hook_EntitlementsResult), reinterpret_cast<void**>(&g_origEntitlementsResult),
       &PrepareEntitlementsResult },
-    { "fleet manager retrieve -> spaceport ATC",
+    { "Выдача корабля через диспетчерскую космопорта",
       "48 89 54 24 10 55 53 41 55 41 57 48 8D AC 24 A8 FE FF FF 48 81 EC 68 02 00 00 4C 8B FA 4C 8B E9 48 8B 51 08 48 8D 8D 80 01 00 00 E8",
       5, reinterpret_cast<void*>(&Hook_RetrieveVehicle), reinterpret_cast<void**>(&g_origRetrieveVehicle),
       &PrepareRetrieveVehicle },
@@ -459,7 +459,7 @@ const char* RequestShipFromAtc(uint64_t atcEntity, uint64_t player, const char* 
         g_getATCComp(handle, atcEntity);
         const uintptr_t atc = handle[0] & kPtrMask;
         if (!atc) return "this terminal has no spaceport ATC";
-        if (!player) return "player not spawned";
+        if (!player) return "персонаж ещё не появился";
         alignas(16) uint8_t location[32] = {};
         void* archetype = nullptr;
         void* padFilter = nullptr;

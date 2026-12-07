@@ -26,6 +26,11 @@ endif()
 
 project(sc-offline LANGUAGES C CXX)
 
+# Small native test of the actual save validator and checkpoint rules, without the game.
+add_executable(exploration-state-test EXCLUDE_FROM_ALL tools/exploration_state_test.cpp)
+target_include_directories(exploration-state-test PRIVATE external/sco-core/include)
+target_compile_options(exploration-state-test PRIVATE /utf-8)
+
 if(NOT MSVC)
   message(FATAL_ERROR "sc-offline builds with MSVC only (tools/check.sh parses it elsewhere)")
 endif()
@@ -71,7 +76,7 @@ add_subdirectory(external/sco-core EXCLUDE_FROM_ALL)
 # Settings every target had: CharacterSet Unicode, ConformanceMode (/permissive-), SDLCheck (/sdl).
 # NDEBUG in Release comes from CMake's default Release flags (/O2 /Ob2 /DNDEBUG).
 set(SCO_COMMON_DEFINES UNICODE _UNICODE _CONSOLE)
-set(SCO_COMMON_OPTIONS /permissive- /sdl)
+set(SCO_COMMON_OPTIONS /permissive- /sdl /utf-8)
 
 # --- dinput8.dll and the ImGui it draws with --------------------------------------------------
 # The .vcxproj compiled ImGui inside the DLL project, so it gets the DLL's settings except warnings.
@@ -104,12 +109,14 @@ add_library(dinput8 SHARED
   src/npc.cpp
   src/build.cpp
   src/cvars.cpp
+  src/companion.cpp
   src/missions.cpp
   src/contracts.cpp
   src/quantum.cpp
   src/ammo.cpp
   src/services.cpp
   src/fleet.cpp
+  src/bridge.cpp
   src/outfits.cpp
   src/menu.cpp
   src/hotkeys.cpp
@@ -121,6 +128,7 @@ add_library(dinput8 SHARED
   src/builtins/npc_plugin.cpp
   src/builtins/loadout_plugin.cpp
   src/builtins/ammo_plugin.cpp
+  src/builtins/exploration_plugin.cpp
   src/builtins/quantum_plugin.cpp
   src/builtins/build_plugin.cpp
   src/builtins/contracts_plugin.cpp
@@ -144,12 +152,19 @@ target_compile_options(dinput8 PRIVATE ${SCO_DLL_OPTIONS} /W3)
 # SubSystem Windows; Release: OptimizeReferences, EnableCOMDATFolding.
 target_link_options(dinput8 PRIVATE /SUBSYSTEM:WINDOWS "$<$<CONFIG:Release>:/OPT:REF;/OPT:ICF>")
 # Also named by #pragma comment(lib) in dllmain.cpp and menu.cpp.
-target_link_libraries(dinput8 PRIVATE imgui d3d11 shlwapi advapi32 windowscodecs ole32)
+target_link_libraries(dinput8 PRIVATE imgui d3d11 shlwapi advapi32 windowscodecs ole32 winhttp bcrypt)
 # The host kit (sco/app.h, with sco/scan.h, signatures, caps, the plugin loader), sco-lua, the
 # detour engine, the zone tree (sco/engine/zone.h) and the CryPak adapter (sco/game/pak.h, with sco_vfs).
 target_link_libraries(dinput8 PRIVATE sco_app sco_lua sco_hook sco_engine sco_pak)
 
 # --- optional bridges (docs/bridges.md) ------------------------------------------------------------
+add_executable(local-fleet-bridge-test EXCLUDE_FROM_ALL tests/bridge_client.cpp src/bridge.cpp)
+target_include_directories(local-fleet-bridge-test PRIVATE external/sco-core/include)
+target_compile_options(local-fleet-bridge-test PRIVATE /utf-8)
+target_compile_definitions(local-fleet-bridge-test PRIVATE ${SCO_COMMON_DEFINES})
+target_link_libraries(local-fleet-bridge-test PRIVATE winhttp bcrypt)
+add_executable(local-fleet-protocol-test EXCLUDE_FROM_ALL tests/bridge_protocol_test.cpp)
+target_compile_options(local-fleet-protocol-test PRIVATE /utf-8 /UNDEBUG)
 # Built-ins that link the game to another program on the same PC through sco-core's sco.ipc. Off by
 # default and never in a release: the release job packages the default build's dinput8.dll, and CI
 # builds these ON in a job of its own (artifact "bridges-test") only so they keep compiling.

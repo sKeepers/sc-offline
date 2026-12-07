@@ -60,4 +60,5 @@ bool GoToSavedSpot(const char* why, char* reply, size_t n);
 // Before the host kit starts: the first TeleportTick loads the spot (storage, importing spawn.txt
 // once; spawn.txt without storage).
 void LoadSavedSpot(bool startingOverDaymar);
+void SuppressSavedSpotAutostart(); // keep F7/F8 data, disable competing automatic relocation
 void TeleportTick(DWORD now);

@@ -1,0 +1,284 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="18.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{DE6D84B2-3F5B-3D53-BAD8-810F5EA82764}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <Platform>x64</Platform>
+    <ProjectName>sco-host-sim</ProjectName>
+    <VCProjectUpgraderObjectName>NoUpgrade</VCProjectUpgraderObjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <_ProjectFileVersion>10.0.20506.1</_ProjectFileVersion>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\bin\Debug\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">sco-host-sim.dir\Debug\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">sco-host-sim</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">.exe</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</GenerateManifest>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\bin\Release\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">sco-host-sim.dir\Release\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">sco-host-sim</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='Release|x64'">.exe</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</GenerateManifest>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\include;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua\third_party\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /external:I "C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/external/sco-core/third_party/sqlite" /utf-8</AdditionalOptions>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <BufferSecurityCheck></BufferSecurityCheck>
+      <CallingConvention></CallingConvention>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <FloatingPointModel></FloatingPointModel>
+      <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
+      <InlineFunctionExpansion>Disabled</InlineFunctionExpansion>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <MinimalRebuild></MinimalRebuild>
+      <Optimization>Disabled</Optimization>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <RemoveUnreferencedCodeData></RemoveUnreferencedCodeData>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <SupportJustMyCode></SupportJustMyCode>
+      <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
+      <UseFullPaths>false</UseFullPaths>
+      <WarningLevel>Level4</WarningLevel>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);_CRT_SECURE_NO_WARNINGS;CMAKE_INTDIR="Debug"</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_DEBUG;_CRT_SECURE_NO_WARNINGS;CMAKE_INTDIR=\"Debug\"</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\include;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua\third_party\lua\src;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\third_party\sqlite;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\include;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua\third_party\lua\src;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\third_party\sqlite;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\..\lib\Debug\sco_app.lib;..\..\lib\Debug\sco_lua.lib;..\..\lib\Debug\sco_datacore.lib;..\..\lib\Debug\sco_storage.lib;..\..\lib\Debug\sco_sqlite.lib;..\..\lib\Debug\sco_ui.lib;..\..\lib\Debug\sco_ipc.lib;advapi32.lib;..\..\lib\Debug\sco_net_service.lib;ws2_32.lib;..\..\lib\Debug\sco_net.lib;..\..\lib\Debug\sco_datacore_service.lib;..\..\lib\Debug\sco_datacore.lib;..\..\lib\Debug\sco_vfs.lib;..\..\lib\Debug\sco_host.lib;..\..\lib\Debug\sco_plugins.lib;..\..\lib\Debug\sco_core.lib;..\..\lib\Debug\sco_runtime.lib;..\..\lib\Debug\sco_lua_vendor.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
+      <DataExecutionPrevention></DataExecutionPrevention>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImageHasSafeExceptionHandlers></ImageHasSafeExceptionHandlers>
+      <ImportLibrary>C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/lib/Debug/sco-host-sim.lib</ImportLibrary>
+      <LinkErrorReporting></LinkErrorReporting>
+      <ProgramDataBaseFile>C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/bin/Debug/sco-host-sim.pdb</ProgramDataBaseFile>
+      <RandomizedBaseAddress></RandomizedBaseAddress>
+      <SubSystem>Console</SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\include;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua\third_party\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /external:I "C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/external/sco-core/third_party/sqlite" /utf-8</AdditionalOptions>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <BufferSecurityCheck></BufferSecurityCheck>
+      <CallingConvention></CallingConvention>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <FloatingPointModel></FloatingPointModel>
+      <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <MinimalRebuild></MinimalRebuild>
+      <Optimization>MaxSpeed</Optimization>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <RemoveUnreferencedCodeData></RemoveUnreferencedCodeData>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <SupportJustMyCode></SupportJustMyCode>
+      <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
+      <UseFullPaths>false</UseFullPaths>
+      <WarningLevel>Level4</WarningLevel>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);NDEBUG;_CRT_SECURE_NO_WARNINGS;CMAKE_INTDIR="Release"</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <DebugInformationFormat>
+      </DebugInformationFormat>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;NDEBUG;_CRT_SECURE_NO_WARNINGS;CMAKE_INTDIR=\"Release\"</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\include;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua\third_party\lua\src;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\third_party\sqlite;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\include;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\plugins\lua\third_party\lua\src;C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\third_party\sqlite;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\..\lib\Release\sco_app.lib;..\..\lib\Release\sco_lua.lib;..\..\lib\Release\sco_datacore.lib;..\..\lib\Release\sco_storage.lib;..\..\lib\Release\sco_sqlite.lib;..\..\lib\Release\sco_ui.lib;..\..\lib\Release\sco_ipc.lib;advapi32.lib;..\..\lib\Release\sco_net_service.lib;ws2_32.lib;..\..\lib\Release\sco_net.lib;..\..\lib\Release\sco_datacore_service.lib;..\..\lib\Release\sco_datacore.lib;..\..\lib\Release\sco_vfs.lib;..\..\lib\Release\sco_host.lib;..\..\lib\Release\sco_plugins.lib;..\..\lib\Release\sco_core.lib;..\..\lib\Release\sco_runtime.lib;..\..\lib\Release\sco_lua_vendor.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
+      <DataExecutionPrevention></DataExecutionPrevention>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImageHasSafeExceptionHandlers></ImageHasSafeExceptionHandlers>
+      <ImportLibrary>C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/lib/Release/sco-host-sim.lib</ImportLibrary>
+      <LinkErrorReporting></LinkErrorReporting>
+      <ProgramDataBaseFile>C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/bin/Release/sco-host-sim.pdb</ProgramDataBaseFile>
+      <RandomizedBaseAddress></RandomizedBaseAddress>
+      <SubSystem>Console</SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <CustomBuild Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\CMakeLists.txt">
+      <UseUtf8Encoding>Always</UseUtf8Encoding>
+      <Message Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Building Custom Rule C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/external/sco-core/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">setlocal
+"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -SC:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru -BC:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201 --check-stamp-file C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/external/sco-core/CMakeFiles/generate.stamp
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\CMakeFiles\cmake.verify_globs;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\CheckCSourceCompiles.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\CheckIncludeFile.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\CheckLibraryExists.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\FindPackageHandleStandardArgs.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\FindPackageMessage.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\FindThreads.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\Internal\CheckSourceCompiles.cmake;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</LinkObjects>
+      <Message Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Building Custom Rule C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/external/sco-core/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Release|x64'">setlocal
+"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -SC:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru -BC:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201 --check-stamp-file C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/external/sco-core/CMakeFiles/generate.stamp
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\CMakeFiles\cmake.verify_globs;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\CheckCSourceCompiles.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\CheckIncludeFile.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\CheckLibraryExists.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\FindPackageHandleStandardArgs.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\FindPackageMessage.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\FindThreads.cmake;C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Modules\Internal\CheckSourceCompiles.cmake;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</LinkObjects>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\external\sco-core\tools\sco-host-sim.cpp" />
+  </ItemGroup>
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\ZERO_CHECK.vcxproj">
+      <Project>{4DC5E2CB-8E1A-3BD4-904A-82CA50D1454F}</Project>
+      <Name>ZERO_CHECK</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_app.vcxproj">
+      <Project>{944EB023-F9BC-36A3-894A-A28C68DD3B56}</Project>
+      <Name>sco_app</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_core.vcxproj">
+      <Project>{56283CDD-3A39-37BD-B121-1AEAFE25A501}</Project>
+      <Name>sco_core</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_datacore.vcxproj">
+      <Project>{8D34A4B2-828E-3987-A372-A6B319C05063}</Project>
+      <Name>sco_datacore</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_datacore_service.vcxproj">
+      <Project>{CC1BC99D-B1A4-3B33-B131-31A423BF98E9}</Project>
+      <Name>sco_datacore_service</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_host.vcxproj">
+      <Project>{09535BDF-EA4D-321A-91A7-8F68E5C9C75E}</Project>
+      <Name>sco_host</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_ipc.vcxproj">
+      <Project>{B2C3149F-BB03-392C-B318-1815993D23C0}</Project>
+      <Name>sco_ipc</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_lua.vcxproj">
+      <Project>{8491471A-3D9B-3D53-BCC3-551B4180C448}</Project>
+      <Name>sco_lua</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_lua_vendor.vcxproj">
+      <Project>{AB52FD76-2F04-38D4-889A-4CE1DC95B32A}</Project>
+      <Name>sco_lua_vendor</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_net.vcxproj">
+      <Project>{236DF2C7-9DFD-325D-9869-DCBBDED0DDA3}</Project>
+      <Name>sco_net</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_net_service.vcxproj">
+      <Project>{FA3E4106-9AF7-3964-997D-C12A79B9EAF7}</Project>
+      <Name>sco_net_service</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_plugins.vcxproj">
+      <Project>{1C7EA09F-2C7E-30B7-B6A8-76306F09DE3B}</Project>
+      <Name>sco_plugins</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_runtime.vcxproj">
+      <Project>{E0DC0BD8-168B-3391-94A7-3B1F34D2F2EB}</Project>
+      <Name>sco_runtime</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_sqlite.vcxproj">
+      <Project>{E633C476-B72F-3F8A-ACD0-0ABACBEA6D92}</Project>
+      <Name>sco_sqlite</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_storage.vcxproj">
+      <Project>{828AA2C6-AA05-36B2-9D18-CB85D14BFD1D}</Project>
+      <Name>sco_storage</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_ui.vcxproj">
+      <Project>{10E381C0-10AE-3C52-AD44-654795D37DD1}</Project>
+      <Name>sco_ui</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\build-ui-20261201\external\sco-core\sco_vfs.vcxproj">
+      <Project>{3EC58BDA-38FD-397F-9B93-AF8F99996E7E}</Project>
+      <Name>sco_vfs</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

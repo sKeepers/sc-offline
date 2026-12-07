@@ -1,0 +1,133 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="18.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\dllmain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\common.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\patches.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\hooks.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\teleport.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\spawner.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\loadout.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\npc.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\build.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\cvars.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\companion.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\missions.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\contracts.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\quantum.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\ammo.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\services.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\fleet.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\bridge.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\outfits.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\menu.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\hotkeys.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\travel.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\teleport_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\spawn_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\crew_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\npc_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\loadout_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\ammo_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\exploration_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\quantum_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\build_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\contracts_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\multiplayer_plugin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\loadout_ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\quantum_ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\spawn_ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\crew_ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\npc_ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\build_ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\src\builtins\multiplayer_ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="C:\!Projects\StarCitizenLocalServer_Cloud\sc-offline-ru\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{86F0A90B-6DD1-313C-933B-912DDBBE97CC}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

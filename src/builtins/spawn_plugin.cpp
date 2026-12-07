@@ -225,7 +225,7 @@ sco_result SpawnLoad(const sco_api* api, sco_plugin* self) {
     g_releaseHook = sco::AddReleaseHook(OnRelease) == sco::Result::Ok;
     if (!g_releaseHook) api->log(self, SCO_LOG_WARN, "no release hook left: set_entity_transform moves no spawn_as entity");
     // Its page of the menu (and keys), through sco.ui; the menu shell draws it (tabs.h).
-    RegisterBuiltinTab(api, self, "spawn.vehicles", "Vehicles", kTabVehicles, DrawVehiclesTab);
+    RegisterBuiltinTab(api, self, "spawn.vehicles", "Корабли", kTabVehicles, DrawVehiclesTab);
     g_ticking = true;
     return SCO_OK;
 }

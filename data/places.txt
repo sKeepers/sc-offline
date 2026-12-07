@@ -1,0 +1,461 @@
+# Places for coordinate travel, from the 4.10.2 star map (starcitizens.ru).
+# system | display name | site type | body entity name | x | y | z (km, world frame) | arrival (m above surface)
+pyro | Prophet's Peak | Outpost | pyro5c | 42263566.231 | -7355986.773 | 154.695 | 20.0
+pyro | Adir | Moon | pyro5 | 42263800.416 | -7355657.928 | 0.000 | 602.55
+pyro | Ashland | Outpost | pyro5a | 42296606.681 | -7508659.828 | 265.630 | 20.0
+pyro | Kabir's Post | Outpost | pyro5a | 42296743.349 | -7508286.317 | 108.787 | 20.0
+pyro | Ignis | Moon | pyro5 | 42296899.151 | -7508634.262 | 0.000 | 562.8254000000001
+pyro | Fallow Field | Outpost | pyro4 | 42614520.335 | -7273203.701 | 262.250 | 20.0
+pyro | Farro Data Center IX | Outpost | pyro4 | 42614561.620 | -7273233.187 | -221.840 | 20.0
+pyro | Farro Data Center I | Outpost | pyro4 | 42614722.710 | -7273199.555 | 17.854 | 20.0
+pyro | Chawla's Beach | Outpost | pyro4 | 42614206.919 | -7273113.044 | 189.412 | 20.0
+pyro | Goner's Deal | Outpost | pyro4 | 42614556.793 | -7273179.160 | 265.305 | 20.0
+pyro | Farro Data Center VIII | Outpost | pyro4 | 42614589.502 | -7272923.921 | 271.748 | 20.0
+pyro | Sacren's Plot | Outpost | pyro4 | 42614215.579 | -7273124.924 | 194.621 | 20.0
+pyro | Farro Data Center VII | Outpost | pyro4 | 42614376.283 | -7272966.399 | 306.394 | 20.0
+pyro | Farro Data Center VI | Outpost | pyro4 | 42614538.125 | -7272721.230 | -47.804 | 20.0
+pyro | Farro Data Center V | Outpost | pyro4 | 42614373.852 | -7272719.790 | -54.007 | 20.0
+pyro | Dinger's Depot | Outpost | pyro4 | 42614546.165 | -7273183.015 | 267.272 | 20.0
+pyro | Farro Data Center II | Outpost | pyro4 | 42614764.236 | -7273012.125 | -74.817 | 20.0
+pyro | Farro Data Center IV | Outpost | pyro4 | 42614449.410 | -7272802.545 | -230.649 | 20.0
+pyro | Farro Data Center X | Outpost | pyro4 | 42614411.338 | -7273133.004 | -300.991 | 20.0
+pyro | Farro Data Center III | Outpost | pyro4 | 42614648.163 | -7272830.188 | -161.386 | 20.0
+pyro | Pyro IV | Planet | pyro5 | 42614452.007 | -7273027.174 | 0.000 | 487.47
+pyro | Seer's Canyon | Outpost | pyro5b | 42216831.420 | -7425848.127 | -119.605 | 20.0
+pyro | Vatra | Moon | pyro5 | 42216747.435 | -7426185.292 | 0.000 | 534.0953000000001
+pyro | Vuur | Moon | pyro5 | 42164443.774 | -7582532.451 | 0.000 | 625.4746
+pyro | Feo Canyon Depot | Outpost | pyro5d | 42402818.431 | -7498732.254 | 81.622 | 20.0
+pyro | Fairo | Moon | pyro5 | 42403147.014 | -7498534.198 | 0.000 | 561.852
+pyro | Fuego | Moon | pyro5 | 42364517.620 | -7328409.975 | 0.000 | 638.9504000000001
+pyro | Stag's Rut | Outpost | pyro1 | 1719643.855 | -8091873.750 | -103.639 | 20.0
+pyro | Rustville | Outpost | pyro1 | 1719831.470 | -8092299.590 | 170.820 | 20.0
+pyro | Lazarus Transport Hub Tithonus-III | Outpost | pyro1 | 1720226.431 | -8092311.223 | -143.834 | 20.0
+pyro | Lazarus Transport Hub Phoenix-III | Outpost | pyro1 | 1719759.081 | -8091707.482 | 151.651 | 20.0
+pyro | Gray Gardens Depot | Outpost | pyro1 | 1719646.986 | -8091859.973 | -101.323 | 20.0
+pyro | Lazarus Transport Hub Tithonus-I | Outpost | pyro1 | 1720125.781 | -8092319.670 | -211.927 | 20.0
+pyro | Lazarus Transport Hub Phoenix-I | Outpost | pyro1 | 1719886.320 | -8091668.831 | 229.269 | 20.0
+pyro | Lazarus Transport Hub Phoenix-II | Outpost | pyro1 | 1719887.685 | -8091612.104 | 120.664 | 20.0
+pyro | Lazarus Transport Hub Tithonus-II | Outpost | pyro1 | 1720256.848 | -8092245.954 | -216.913 | 20.0
+pyro | Last Landings | Outpost | pyro6 | -52336804.142 | -43918240.544 | -7.854 | 20.0
+pyro | Watcher's Depot | Outpost | pyro6 | -52336697.566 | -43918426.839 | 103.144 | 20.0
+pyro | Scarper's Turn | Outpost | pyro6 | -52336801.847 | -43918188.535 | 0.249 | 20.0
+pyro | Kinder Plots | Outpost | pyro6 | -52336776.286 | -43918175.963 | -115.526 | 20.0
+pyro | Bullock's Reach | Outpost | pyro6 | -52336249.629 | -43918218.413 | -93.113 | 20.0
+pyro | Stonetree | Outpost | pyro6 | -52336778.621 | -43918189.706 | -115.813 | 20.0
+pyro | Ruin Station | Manmade | pyro6 | -52336834.869 | -43917925.432 | -100.478 | 24.0
+pyro | Rough Landing | Outpost | pyro6 | -52336718.331 | -43918416.628 | 77.973 | 20.0
+pyro | Canard View | Outpost | pyro6 | -52336719.517 | -43918048.691 | -102.070 | 20.0
+pyro | Blackrock Exchange | Outpost | pyro6 | -52336731.329 | -43918036.887 | -31.482 | 20.0
+pyro | Sunset Mesa | Outpost | pyro2 | 9198790.736 | 5310483.748 | -269.591 | 20.0
+pyro | Arid Reach | Outpost | pyro2 | 9198410.877 | 5311267.745 | -92.750 | 20.0
+pyro | Last Ditch | Outpost | pyro2 | 9198273.956 | 5310711.525 | 508.874 | 20.0
+pyro | Ostler's Claim | Outpost | pyro2 | 9198926.641 | 5310692.058 | -136.104 | 20.0
+pyro | Yang's Place | Outpost | pyro2 | 9198878.681 | 5310621.841 | -229.886 | 20.0
+pyro | Jackson's Swap | Outpost | pyro2 | 9198800.312 | 5310500.635 | -272.467 | 20.0
+pyro | Slowburn Depot | Outpost | pyro2 | 9198278.114 | 5310708.073 | 509.790 | 20.0
+pyro | The Golden Riviera | Outpost | pyro3 | -8901196.933 | -15416972.500 | 5.799 | 20.0
+pyro | Shepherd's Rest | Outpost | pyro3 | -8900783.030 | -15416765.829 | -202.126 | 20.0
+pyro | Windfall | Outpost | pyro3 | -8900682.674 | -15417519.398 | -12.215 | 20.0
+pyro | Shadowfall | Outpost | pyro3 | -8900904.159 | -15416726.244 | -57.006 | 20.0
+pyro | Bueno Ravine | Outpost | pyro3 | -8900641.166 | -15417499.204 | -57.521 | 20.0
+pyro | Narena's Rest | Outpost | pyro3 | -8901207.950 | -15417002.896 | -11.780 | 20.0
+pyro | The Yard | Outpost | pyro3 | -8900468.611 | -15416937.006 | 132.066 | 20.0
+pyro | Frigid Knot | Outpost | pyro3 | -8900581.801 | -15417101.984 | -342.910 | 20.0
+pyro | Carver's Ridge | Outpost | pyro3 | -8900616.258 | -15417487.752 | -48.106 | 20.0
+pyro | Prospect Depot | Outpost | pyro3 | -8900649.639 | -15417504.049 | -45.329 | 20.0
+pyro | Orbituary | Manmade | pyro3 | -8900432.615 | -15417844.553 | 226.044 | 24.0
+stanton | HDPC-Cassillo | Outpost | OOC_Stanton_1_Hurston | 12849667.377 | 615.354 | -2.353 | 20.0
+stanton | HDSF-Adlai | Outpost | OOC_Stanton_1_Hurston | 12850220.007 | -810.782 | 537.793 | 20.0
+stanton | Weeping Cove | Outpost | OOC_Stanton_1_Hurston | 12850001.690 | -202.816 | 866.881 | 20.0
+stanton | HDSF-Tamar | Outpost | OOC_Stanton_1_Hurston | 12850578.385 | -810.948 | -573.513 | 20.0
+stanton | HDRSO-Cronshaw | Outpost | OOC_Stanton_1_Hurston | 12850034.839 | 382.551 | 824.551 | 20.0
+stanton | Zephyr | Outpost | OOC_Stanton_1_Hurston | 12850565.253 | -133.662 | 986.694 | 20.0
+stanton | HDPC-Farnesway | Outpost | OOC_Stanton_1_Hurston | 12850586.316 | 63.888 | 989.575 | 20.0
+stanton | Ludlow | Outpost | OOC_Stanton_1_Hurston | 12849578.425 | -467.858 | 111.091 | 20.0
+stanton | Greycat Stanton I Production Complex-B | Outpost | OOC_Stanton_1_Hurston | 12850049.636 | -656.296 | 636.322 | 20.0
+stanton | Finn's Folly | Outpost | OOC_Stanton_1_Hurston | 12850260.501 | -197.871 | 961.999 | 20.0
+stanton | Dupree Industrial Manufacturing Facility | Outpost | OOC_Stanton_1_Hurston | 12850696.519 | -969.807 | 68.635 | 20.0
+stanton | Rappel | Outpost | OOC_Stanton_1_Hurston | 12850810.045 | -661.890 | 663.889 | 20.0
+stanton | HDRSO-Newman | Outpost | OOC_Stanton_1_Hurston | 12849649.495 | -562.498 | -177.634 | 20.0
+stanton | HDRSO-Pearce | Outpost | OOC_Stanton_1_Hurston | 12849671.731 | -589.559 | -188.888 | 20.0
+stanton | Picker's Field | Outpost | OOC_Stanton_1_Hurston | 12849777.327 | 262.266 | -686.080 | 20.0
+stanton | HDSF-Breckinridge | Outpost | OOC_Stanton_1_Hurston | 12849899.405 | 680.563 | -477.688 | 20.0
+stanton | HDSF-Rufus | Outpost | OOC_Stanton_1_Hurston | 12850392.414 | 11.413 | -998.440 | 20.0
+stanton | Sakura Sun Magnolia Workcenter | Outpost | OOC_Stanton_1_Hurston | 12850227.720 | -864.793 | -446.960 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1_Hurston | 12849827.854 | -710.417 | -318.609 | 20.0
+stanton | HDSF-Zacharias | Outpost | OOC_Stanton_1_Hurston | 12850706.555 | 398.477 | -884.879 | 20.0
+stanton | Maker's Point | Outpost | OOC_Stanton_1_Hurston | 12850303.086 | 128.325 | 979.766 | 20.0
+stanton | HDSF-Millerand | Outpost | OOC_Stanton_1_Hurston | 12849609.544 | 517.449 | 127.617 | 20.0
+stanton | HDSF-Ishmael | Outpost | OOC_Stanton_1_Hurston | 12850190.310 | -158.616 | 952.318 | 20.0
+stanton | Covalex Distribution Centre S1DC06 | Outpost | OOC_Stanton_1_Hurston | 12851199.940 | 15.480 | 671.074 | 20.0
+stanton | HDRSO-Hosley | Outpost | OOC_Stanton_1_Hurston | 12849470.947 | -173.108 | -0.898 | 20.0
+stanton | HDSF-Tompkins | Outpost | OOC_Stanton_1_Hurston | 12850831.913 | 724.628 | 579.686 | 20.0
+stanton | HDRSO-Marling | Outpost | OOC_Stanton_1_Hurston | 12849592.897 | -474.996 | -171.181 | 20.0
+stanton | HDSF-Hobart | Outpost | OOC_Stanton_1_Hurston | 12849964.760 | 768.276 | 410.873 | 20.0
+stanton | HDRSO-Giblin | Outpost | OOC_Stanton_1_Hurston | 12849907.984 | 246.068 | 801.997 | 20.0
+stanton | HDSF-Hiram | Outpost | OOC_Stanton_1_Hurston | 12849514.588 | -317.020 | 122.605 | 20.0
+stanton | HDSF-Barnabas | Outpost | OOC_Stanton_1_Hurston | 12849561.150 | 365.597 | -252.263 | 20.0
+stanton | HDSF-Colfax | Outpost | OOC_Stanton_1_Hurston | 12851359.312 | 383.909 | -203.814 | 20.0
+stanton | HDRSO-Bardie | Outpost | OOC_Stanton_1_Hurston | 12850037.241 | 440.358 | 794.891 | 20.0
+stanton | HDRSO-Malloy | Outpost | OOC_Stanton_1_Hurston | 12849475.020 | -188.907 | 39.898 | 20.0
+stanton | Cutter's Rig | Outpost | OOC_Stanton_1_Hurston | 12850001.974 | -200.497 | 867.564 | 20.0
+stanton | HDRSO-Bowes | Outpost | OOC_Stanton_1_Hurston | 12850021.318 | 430.996 | 790.232 | 20.0
+stanton | HDSF-Sherman | Outpost | OOC_Stanton_1_Hurston | 12851356.529 | -406.041 | 168.243 | 20.0
+stanton | HDRSO-Brel | Outpost | OOC_Stanton_1_Hurston | 12850036.875 | 406.044 | 813.710 | 20.0
+stanton | HDRSO-Tillman | Outpost | OOC_Stanton_1_Hurston | 12849727.680 | -686.833 | 10.067 | 20.0
+stanton | HDRSO-Foster | Outpost | OOC_Stanton_1_Hurston | 12850049.961 | 372.886 | 836.012 | 20.0
+stanton | HDSF-Damaris | Outpost | OOC_Stanton_1_Hurston | 12849558.523 | 420.343 | -142.012 | 20.0
+stanton | Trilo | Outpost | OOC_Stanton_1_Hurston | 12850878.252 | -901.888 | 115.085 | 20.0
+stanton | HDMS-Stanhope | Outpost | OOC_Stanton_1_Hurston | 12849808.485 | 198.313 | 735.121 | 20.0
+stanton | HDRSO-Walker | Outpost | OOC_Stanton_1_Hurston | 12849847.057 | -794.239 | -16.094 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1_Hurston | 12850413.844 | -647.194 | 761.236 | 20.0
+stanton | HDSF-Hendricks | Outpost | OOC_Stanton_1_Hurston | 12850520.727 | -969.033 | -242.667 | 20.0
+stanton | HDRSO-Baier | Outpost | OOC_Stanton_1_Hurston | 12850023.174 | 301.727 | 851.013 | 20.0
+stanton | HDRSO-Sims | Outpost | OOC_Stanton_1_Hurston | 12849705.655 | -630.785 | -193.547 | 20.0
+stanton | HDSF-Elbridge | Outpost | OOC_Stanton_1_Hurston | 12850906.402 | 838.693 | 310.715 | 20.0
+stanton | HDRSO-Sheppard | Outpost | OOC_Stanton_1_Hurston | 12849670.701 | -599.621 | -151.020 | 20.0
+stanton | HDRSO-Stott | Outpost | OOC_Stanton_1_Hurston | 12849780.253 | -709.291 | -198.744 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1_Hurston | 12850762.082 | -254.725 | -918.882 | 20.0
+stanton | HDRSO-Bersch | Outpost | OOC_Stanton_1_Hurston | 12850020.848 | 419.946 | 795.883 | 20.0
+stanton | Rico's Remains | Outpost | OOC_Stanton_1_Hurston | 12850338.362 | -23.754 | 993.786 | 20.0
+stanton | Everus Harbor | Manmade | OOC_Stanton_1_Hurston | 12849949.351 | -903.464 | 496.489 | 24.0
+stanton | HDRSO-McKuen | Outpost | OOC_Stanton_1_Hurston | 12849622.650 | -514.533 | -198.282 | 20.0
+stanton | HDRSO-Wyatt | Outpost | OOC_Stanton_1_Hurston | 12849889.778 | -815.069 | -128.385 | 20.0
+stanton | HDRSO-Franz | Outpost | OOC_Stanton_1_Hurston | 12850003.592 | 371.879 | 812.093 | 20.0
+stanton | Reclamation & Disposal Orinth | Outpost | OOC_Stanton_1_Hurston | 12850458.296 | -794.237 | 607.701 | 20.0
+stanton | HDRSO-Olliff | Outpost | OOC_Stanton_1_Hurston | 12849671.140 | -584.009 | -203.892 | 20.0
+stanton | HDMS-Thedus | Outpost | OOC_Stanton_1_Hurston | 12850900.415 | 891.525 | 101.509 | 20.0
+stanton | HDMS-Pinewood | Outpost | OOC_Stanton_1_Hurston | 12851442.657 | 90.029 | 149.896 | 20.0
+stanton | HDMS-Oparei | Outpost | OOC_Stanton_1_Hurston | 12849900.967 | -72.591 | -828.071 | 20.0
+stanton | HDMS-Hadley | Outpost | OOC_Stanton_1_Hurston | 12851083.260 | -583.971 | -518.485 | 20.0
+stanton | HDMS-Edmond | Outpost | OOC_Stanton_1_Hurston | 12850172.613 | -730.502 | 620.924 | 20.0
+stanton | Lorville | LandingZone | OOC_Stanton_1_Hurston | 12850128.104 | -752.435 | 572.120 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1_Hurston | 12851402.406 | 304.815 | 116.614 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1_Hurston | 12849940.496 | 858.427 | -29.479 | 20.0
+stanton | Broken Patch | Outpost | OOC_Stanton_1_Hurston | 12849716.943 | -401.507 | -543.923 | 20.0
+stanton | Lowdown | Outpost | OOC_Stanton_1_Hurston | 12850363.670 | 890.632 | -448.814 | 20.0
+stanton | Arial | Moon | OOC_Stanton_1_Hurston | 12892673.309 | -31476.129 | 0.000 | 511.725
+stanton | Vivere PAF-I | Outpost | OOC_Stanton_1b_Aberdeen | 12905951.952 | 41051.103 | -169.697 | 20.0
+stanton | Vivere PAF-II | Outpost | OOC_Stanton_1b_Aberdeen | 12905948.405 | 41044.872 | -177.233 | 20.0
+stanton | Ruptura PAF-I | Outpost | OOC_Stanton_1b_Aberdeen | 12905622.533 | 41025.545 | 229.333 | 20.0
+stanton | Barton Flats Aid Shelter | Outpost | OOC_Stanton_1b_Aberdeen | 12905811.977 | 41172.671 | -159.881 | 20.0
+stanton | Vivere OLP | Outpost | OOC_Stanton_1b_Aberdeen | 12905957.367 | 41053.828 | -182.205 | 20.0
+stanton | Vivere PAF-III | Outpost | OOC_Stanton_1b_Aberdeen | 12905945.336 | 41053.337 | -176.091 | 20.0
+stanton | Ruptura PAF-III | Outpost | OOC_Stanton_1b_Aberdeen | 12905619.185 | 41031.483 | 224.923 | 20.0
+stanton | Ruptura OLP | Outpost | OOC_Stanton_1b_Aberdeen | 12905613.874 | 41031.050 | 237.375 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1b_Aberdeen | 12905671.202 | 40742.292 | 150.982 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1b_Aberdeen | 12905655.369 | 40924.503 | -253.420 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1b_Aberdeen | 12905712.297 | 41180.565 | 150.569 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1b_Aberdeen | 12906016.164 | 40928.493 | -89.541 | 20.0
+stanton | The Grove | Outpost | OOC_Stanton_1b_Aberdeen | 12905570.561 | 41125.478 | -108.364 | 20.0
+stanton | Klescher Rehabilitation Facility | Outpost | OOC_Stanton_1b_Aberdeen | 12905802.612 | 41177.114 | -156.584 | 20.0
+stanton | Ruptura PAF-II | Outpost | OOC_Stanton_1b_Aberdeen | 12905616.365 | 41024.626 | 226.037 | 20.0
+stanton | Boondoggle | Outpost | OOC_Stanton_1b_Aberdeen | 12905892.485 | 40764.280 | -144.287 | 20.0
+stanton | HDMS-Norgaard | Outpost | OOC_Stanton_1b_Aberdeen | 12905616.065 | 41150.869 | 132.098 | 20.0
+stanton | HDMS-Anderson | Outpost | OOC_Stanton_1b_Aberdeen | 12905730.686 | 41135.771 | 206.879 | 20.0
+stanton | Aberdeen | Moon | OOC_Stanton_1_Hurston | 12905757.636 | 40955.551 | 0.000 | 437.7
+stanton | Comm Array ST1-92 | Manmade | OOC_Stanton_1b_Aberdeen | 12905322.278 | 40910.337 | 24.000 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1d_Ita | 12830157.552 | 114714.451 | 254.414 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1d_Ita | 12830487.539 | 114846.015 | -123.920 | 20.0
+stanton | The Shades | Outpost | OOC_Stanton_1d_Ita | 12830362.421 | 115144.820 | -155.324 | 20.0
+stanton | Thimblerig | Outpost | OOC_Stanton_1d_Ita | 12829979.055 | 114766.290 | -193.859 | 20.0
+stanton | HDMS-Ryder | Outpost | OOC_Stanton_1d_Ita | 12830018.842 | 114650.227 | 73.709 | 20.0
+stanton | HDMS-Woodruff | Outpost | OOC_Stanton_1d_Ita | 12830309.508 | 115133.270 | 210.467 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1d_Ita | 12829938.684 | 114869.238 | -195.638 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1d_Ita | 12830142.422 | 115230.430 | 51.109 | 20.0
+stanton | Ita | Moon | OOC_Stanton_1_Hurston | 12830194.716 | 114913.609 | 0.000 | 491.25
+stanton | Comm Array ST1-02 | Manmade | OOC_Stanton_1d_Ita | 12830316.869 | 114437.788 | 24.000 | 20.0
+stanton | Gonzo | Outpost | OOC_Stanton_1c_Magda | 12793001.469 | -74551.349 | -96.936 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1c_Magda | 12792540.969 | -74203.093 | 163.822 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1c_Magda | 12792642.317 | -74784.094 | -110.806 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1c_Magda | 12792443.961 | -74437.930 | -238.320 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_1c_Magda | 12792953.586 | -74477.290 | 211.130 | 20.0
+stanton | Nevermind | Outpost | OOC_Stanton_1c_Magda | 12792472.266 | -74644.947 | 194.506 | 20.0
+stanton | HDMS-Perlman | Outpost | OOC_Stanton_1c_Magda | 12792545.663 | -74176.659 | -116.688 | 20.0
+stanton | HDMS-Hahn | Outpost | OOC_Stanton_1c_Magda | 12792538.976 | -74756.797 | 95.247 | 20.0
+stanton | Magda | Moon | OOC_Stanton_1_Hurston | 12792686.359 | -74464.581 | 0.000 | 507.8747
+stanton | Comm Array ST1-48 | Manmade | OOC_Stanton_1c_Magda | 12792981.876 | -74051.535 | 24.000 | 20.0
+stanton | Comm Array ST1-61 | Manmade | OOC_Stanton_1_Hurston | 12851376.346 | -771.345 | 24.000 | 20.0
+stanton | The Sky Scraper | NavPoint | OOC_Stanton_3_ArcCorp | 18586918.468 | -22152072.356 | -245.264 | 20.0
+stanton | Baijini Point | Manmade | OOC_Stanton_3_ArcCorp | 18586892.779 | -22152238.268 | -359.509 | 24.0
+stanton | Area18 | LandingZone | OOC_Stanton_3_ArcCorp | 18586917.331 | -22152033.654 | -262.094 | 20.0
+stanton | Paradise Cove | Outpost | OOC_Stanton_3b_Wala | 18379729.285 | -22000684.679 | 162.335 | 0
+stanton | Good Times Temple | Outpost | OOC_Stanton_3b_Wala | 18379536.010 | -22000287.258 | 187.366 | 20.0
+stanton | ArcCorp Processing Center 115 | Outpost | OOC_Stanton_3b_Wala | 18379371.954 | -22000416.658 | 27.880 | 20.0
+stanton | ArcCorp Security Post 074 | Outpost | OOC_Stanton_3b_Wala | 18379412.342 | -22000619.117 | 26.677 | 20.0
+stanton | ArcCorp Security Post 066 | Outpost | OOC_Stanton_3b_Wala | 18379377.413 | -22000545.670 | 1.436 | 20.0
+stanton | ArcCorp Security Post 094 | Outpost | OOC_Stanton_3b_Wala | 18379717.617 | -22000192.347 | 13.922 | 20.0
+stanton | ArcCorp Security Post 092 | Outpost | OOC_Stanton_3b_Wala | 18379753.617 | -22000204.173 | 7.223 | 20.0
+stanton | ArcCorp Security Post 111 | Outpost | OOC_Stanton_3b_Wala | 18379831.826 | -22000270.503 | -90.068 | 20.0
+stanton | Lost and Found | Outpost | OOC_Stanton_3b_Wala | 18379711.866 | -22000352.439 | 251.559 | 20.0
+stanton | ArcCorp Security Post 089 | Outpost | OOC_Stanton_3b_Wala | 18379726.431 | -22000198.465 | 46.801 | 20.0
+stanton | ArcCorp Security Post 108 | Outpost | OOC_Stanton_3b_Wala | 18379714.813 | -22000217.591 | 117.531 | 20.0
+stanton | ArcCorp Processing Center 123 | Outpost | OOC_Stanton_3b_Wala | 18379779.934 | -22000714.289 | 43.129 | 20.0
+stanton | ArcCorp Security Post 101 | Outpost | OOC_Stanton_3b_Wala | 18379836.816 | -22000259.052 | -38.282 | 20.0
+stanton | Samson & Son's Salvage Center | Outpost | OOC_Stanton_3b_Wala | 18379606.710 | -22000187.713 | 19.230 | 20.0
+stanton | ArcCorp Security Post 087 | Outpost | OOC_Stanton_3b_Wala | 18379856.328 | -22000273.047 | -16.964 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3b_Wala | 18379442.946 | -22000438.948 | -190.642 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3b_Wala | 18379607.589 | -22000206.881 | 103.275 | 20.0
+stanton | Shady Glen Farms | Outpost | OOC_Stanton_3b_Wala | 18379628.687 | -22000197.783 | 87.534 | 20.0
+stanton | ArcCorp Mining Area 061 | Outpost | OOC_Stanton_3b_Wala | 18379628.270 | -22000714.316 | -132.570 | 20.0
+stanton | ArcCorp Mining Area 056 | Outpost | OOC_Stanton_3b_Wala | 18379765.856 | -22000516.915 | 253.155 | 20.0
+stanton | ArcCorp Mining Area 048 | Outpost | OOC_Stanton_3b_Wala | 18379471.117 | -22000369.012 | -196.340 | 20.0
+stanton | ArcCorp Mining Area 045 | Outpost | OOC_Stanton_3b_Wala | 18379366.511 | -22000452.660 | 10.620 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3b_Wala | 18379384.203 | -22000493.775 | 94.106 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3b_Wala | 18379877.830 | -22000432.042 | -162.726 | 20.0
+stanton | ArcCorp Security Post 078 | Outpost | OOC_Stanton_3b_Wala | 18379825.769 | -22000247.761 | -27.470 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3b_Wala | 18379838.977 | -22000625.496 | -139.192 | 20.0
+stanton | Wiley Flats | Outpost | OOC_Stanton_3b_Wala | 18379418.056 | -22000531.667 | -150.276 | 20.0
+stanton | Washout | Outpost | OOC_Stanton_3b_Wala | 18379448.966 | -22000287.735 | 90.388 | 20.0
+stanton | Scuttle | Outpost | OOC_Stanton_3b_Wala | 18379659.336 | -22000747.543 | -26.625 | 20.0
+stanton | Ako's Return | Outpost | OOC_Stanton_3b_Wala | 18379876.972 | -22000387.937 | 147.020 | 20.0
+stanton | Wala | Moon | OOC_Stanton_3_ArcCorp | 18379649.310 | -22000466.768 | 0.000 | 447.3075
+stanton | Comm Array ST3-35 | Manmade | OOC_Stanton_3b_Wala | 18380015.131 | -22000724.176 | 24.000 | 20.0
+stanton | Shubin Processing Facility SPAL-3 | Outpost | OOC_Stanton_3a_Lyria | 18703398.767 | -22121638.859 | -81.322 | 20.0
+stanton | Shubin Processing Facility SPAL-21 | Outpost | OOC_Stanton_3a_Lyria | 18703587.645 | -22121636.672 | 222.716 | 20.0
+stanton | "Wheeler's" | Outpost | OOC_Stanton_3a_Lyria | 18703553.802 | -22121860.034 | -57.123 | 20.0
+stanton | Elsewhere | Outpost | OOC_Stanton_3a_Lyria | 18703815.004 | -22121717.478 | -50.273 | 20.0
+stanton | Shubin Processing Facility SPAL-12 | Outpost | OOC_Stanton_3a_Lyria | 18703433.669 | -22121525.323 | 66.784 | 20.0
+stanton | Shubin Processing Facility SPAL-9 | Outpost | OOC_Stanton_3a_Lyria | 18703753.848 | -22121819.169 | 8.340 | 20.0
+stanton | Teddy's Playhouse | Outpost | OOC_Stanton_3a_Lyria | 18703702.600 | -22121489.194 | -122.846 | 20.0
+stanton | Shubin Processing Facility SPAL-7 | Outpost | OOC_Stanton_3a_Lyria | 18703645.085 | -22121776.276 | 181.387 | 20.0
+stanton | ArcCorp Security Post 059 | Outpost | OOC_Stanton_3a_Lyria | 18703585.946 | -22121507.520 | 171.772 | 20.0
+stanton | ArcCorp Security Post 052 | Outpost | OOC_Stanton_3a_Lyria | 18703445.302 | -22121718.476 | 138.930 | 20.0
+stanton | "The Pit" | Outpost | OOC_Stanton_3a_Lyria | 18703666.266 | -22121582.019 | 204.997 | 20.0
+stanton | ArcCorp Security Post 042 | Outpost | OOC_Stanton_3a_Lyria | 18703432.443 | -22121676.200 | 137.583 | 20.0
+stanton | ArcCorp Security Post 038 | Outpost | OOC_Stanton_3a_Lyria | 18703434.101 | -22121626.389 | 140.530 | 20.0
+stanton | Shubin Processing Facility SPAL-16 | Outpost | OOC_Stanton_3a_Lyria | 18703567.070 | -22121716.397 | 209.892 | 20.0
+stanton | Shubin Mining Facility SAL-2 | Outpost | OOC_Stanton_3a_Lyria | 18703757.807 | -22121703.753 | 156.668 | 20.0
+stanton | Buckets | Outpost | OOC_Stanton_3a_Lyria | 18703413.133 | -22121718.131 | -89.480 | 20.0
+stanton | ArcCorp Security Post 011 | Outpost | OOC_Stanton_3a_Lyria | 18703398.634 | -22121568.035 | 0.230 | 20.0
+stanton | ArcCorp Security Post 045 | Outpost | OOC_Stanton_3a_Lyria | 18703426.354 | -22121681.397 | 128.529 | 20.0
+stanton | Launch Pad | Outpost | OOC_Stanton_3a_Lyria | 18703393.332 | -22121715.297 | 16.508 | 20.0
+stanton | ArcCorp Security Post 033 | Outpost | OOC_Stanton_3a_Lyria | 18703438.338 | -22121620.066 | 144.404 | 20.0
+stanton | ArcCorp Security Post 060 | Outpost | OOC_Stanton_3a_Lyria | 18703590.093 | -22121507.489 | 172.037 | 20.0
+stanton | The Orphanage | Outpost | OOC_Stanton_3a_Lyria | 18703515.181 | -22121557.650 | 182.182 | 20.0
+stanton | Shubin Mining Facility SAL-5 | Outpost | OOC_Stanton_3a_Lyria | 18703705.242 | -22121571.773 | 185.821 | 20.0
+stanton | Loveridge Mineral Reserve | Outpost | OOC_Stanton_3a_Lyria | 18703788.971 | -22121521.967 | 24.940 | 20.0
+stanton | Humboldt Mines | Outpost | OOC_Stanton_3a_Lyria | 18703612.482 | -22121843.952 | -112.545 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3a_Lyria | 18703733.454 | -22121508.624 | 119.032 | 20.0
+stanton | ArcCorp Security Post 024 | Outpost | OOC_Stanton_3a_Lyria | 18703407.518 | -22121642.416 | 101.345 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3a_Lyria | 18703652.956 | -22121858.685 | -68.344 | 20.0
+stanton | ArcCorp Security Post 029 | Outpost | OOC_Stanton_3a_Lyria | 18703424.654 | -22121622.758 | 127.161 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3a_Lyria | 18703583.636 | -22121829.995 | 131.564 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3a_Lyria | 18703460.683 | -22121643.335 | -169.488 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_3a_Lyria | 18703528.577 | -22121445.283 | -44.687 | 20.0
+stanton | Balto's Blind | Outpost | OOC_Stanton_3a_Lyria | 18703526.211 | -22121858.853 | 0.596 | 20.0
+stanton | Burnout | Outpost | OOC_Stanton_3a_Lyria | 18703393.644 | -22121649.016 | 68.089 | 20.0
+stanton | Last Day | Outpost | OOC_Stanton_3a_Lyria | 18703511.943 | -22121555.747 | -179.594 | 20.0
+stanton | Downlow | Outpost | OOC_Stanton_3a_Lyria | 18703823.487 | -22121701.064 | -28.836 | 20.0
+stanton | World's End | Outpost | OOC_Stanton_3a_Lyria | 18703689.521 | -22121805.973 | 138.588 | 20.0
+stanton | Rock Bottom | Outpost | OOC_Stanton_3a_Lyria | 18703688.821 | -22121510.336 | 154.660 | 20.0
+stanton | Lyria | Moon | OOC_Stanton_3_ArcCorp | 18703607.172 | -22121650.134 | 0.000 | 384.15
+stanton | Comm Array ST3-18 | Manmade | OOC_Stanton_3a_Lyria | 18703224.445 | -22121617.100 | 24.000 | 20.0
+stanton | Comm Array ST3-90 | Manmade | OOC_Stanton_3_ArcCorp | 18588423.124 | -22152553.280 | 24.000 | 20.0
+stanton | Dunboro | Outpost | OOC_Stanton_4_Microtech | 22461349.363 | 37186423.267 | 11.155 | 20.0
+stanton | microTech Logistics Depot S4LD13 | Outpost | OOC_Stanton_4_Microtech | 22462929.090 | 37185565.430 | 505.834 | 20.0
+stanton | Covalex Distribution Centre S4DC05 | Outpost | OOC_Stanton_4_Microtech | 22461752.747 | 37186642.799 | -290.234 | 20.0
+stanton | Astor's Clearing | Outpost | OOC_Stanton_4_Microtech | 22461275.033 | 37186322.848 | -101.430 | 20.0
+stanton | Greycat Stanton IV Production Complex-A | Outpost | OOC_Stanton_4_Microtech | 22461661.905 | 37185603.796 | -895.145 | 20.0
+stanton | MT SecurityCenter XGT-33W-7 | Outpost | OOC_Stanton_4a_Calliope | 22462094.893 | 37186639.273 | 449.977 | 20.0
+stanton | Harper's Point | Outpost | OOC_Stanton_4_Microtech | 22461397.879 | 37186461.578 | 128.227 | 20.0
+stanton | MT DataCenter KH3-AAE-L | Outpost | OOC_Stanton_4_Microtech | 22461616.324 | 37186546.437 | -375.316 | 20.0
+stanton | Frostbite | Outpost | OOC_Stanton_4_Microtech | 22462624.872 | 37186507.304 | -361.448 | 20.0
+stanton | Cry-Astro Processing Plant 19-02 | Outpost | OOC_Stanton_4_Microtech | 22462669.392 | 37185744.175 | 812.169 | 20.0
+stanton | Raven's Roost | Outpost | OOC_Stanton_4_Microtech | 22462441.156 | 37185669.371 | 932.645 | 0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4_Microtech | 22461088.218 | 37185655.072 | -11.108 | 20.0
+stanton | MT DataCenter 5WQ-R2V-C | Outpost | OOC_Stanton_4_Microtech | 22463045.132 | 37185785.260 | -279.073 | 20.0
+stanton | microTech Logistics Depot S4LD01 | Outpost | OOC_Stanton_4_Microtech | 22462969.867 | 37186212.833 | -19.153 | 20.0
+stanton | MT DataCenter 8FK-Q2X-K | Outpost | OOC_Stanton_4_Microtech | 22462107.650 | 37185747.870 | -1000.725 | 20.0
+stanton | MT DataCenter L8P-JUC-8 (Offline) | Outpost | OOC_Stanton_4_Microtech | 22461998.689 | 37185963.525 | -972.070 | 20.0
+stanton | Cry-Astro Processing Plant 34-12 | Outpost | OOC_Stanton_4_Microtech | 22461768.968 | 37184862.924 | -350.639 | 20.0
+stanton | MT SecurityCenter BH5-KEH-6 | Outpost | OOC_Stanton_4a_Calliope | 22461832.386 | 37186034.863 | -924.215 | 20.0
+stanton | Sakura Sun Goldenrod Workcenter | Outpost | OOC_Stanton_4_Microtech | 22461911.830 | 37184821.334 | -343.265 | 20.0
+stanton | MT OpCenter TLI-4 | Outpost | OOC_Stanton_4_Microtech | 22462153.617 | 37185809.241 | -996.490 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4_Microtech | 22462391.535 | 37184919.124 | 473.918 | 20.0
+stanton | MT SecurityCenter D66-CRW-F | Outpost | OOC_Stanton_4a_Calliope | 22462080.689 | 37186401.067 | -755.014 | 20.0
+stanton | MT DataCenter E2Q-NSG-Y | Outpost | OOC_Stanton_4_Microtech | 22463002.084 | 37185932.124 | -354.144 | 20.0
+stanton | MT DataCenter 2UB-RB9-5 | Outpost | OOC_Stanton_4_Microtech | 22462992.254 | 37185884.873 | -397.662 | 20.0
+stanton | MT SecurityCenter 9WB-HV7-P | Outpost | OOC_Stanton_4a_Calliope | 22461908.341 | 37186046.149 | -938.154 | 20.0
+stanton | Shubin Mining Facility SM0-22 | Outpost | OOC_Stanton_4_Microtech | 22462109.551 | 37184922.374 | 568.174 | 20.0
+stanton | MT DataCenter TMG-XEV-2 | Outpost | OOC_Stanton_4_Microtech | 22461924.261 | 37185807.407 | 985.998 | 20.0
+stanton | MT DataCenter D79-ECG-R | Outpost | OOC_Stanton_4_Microtech | 22462286.181 | 37186053.704 | -929.820 | 20.0
+stanton | MT DataCenter QVX-J88-J | Outpost | OOC_Stanton_4_Microtech | 22461837.308 | 37186637.663 | -379.678 | 20.0
+stanton | MT DataCenter 4HJ-LVE-A | Outpost | OOC_Stanton_4_Microtech | 22461984.411 | 37186707.371 | -255.721 | 20.0
+stanton | MT SecurityCenter E6C-BRT-M | Outpost | OOC_Stanton_4a_Calliope | 22462148.609 | 37186640.583 | -443.727 | 20.0
+stanton | MT SecurityCenter 4HJ-LVE-A | Outpost | OOC_Stanton_4a_Calliope | 22462107.982 | 37186112.719 | -930.638 | 20.0
+stanton | The Barrens | Outpost | OOC_Stanton_4_Microtech | 22462317.194 | 37184771.727 | -1.731 | 20.0
+stanton | MT SecurityCenter GSW-NM3-E | Outpost | OOC_Stanton_4a_Calliope | 22462380.506 | 37186697.205 | -91.084 | 20.0
+stanton | MT SecurityCenter 9PL-Q42-K | Outpost | OOC_Stanton_4a_Calliope | 22462046.012 | 37186074.701 | -943.420 | 20.0
+stanton | MT SecurityCenter UDB-Z4W-2 | Outpost | OOC_Stanton_4a_Calliope | 22462191.509 | 37186717.469 | -211.209 | 20.0
+stanton | MT SecurityCenter OEE-5RG-5 | Outpost | OOC_Stanton_4a_Calliope | 22462259.406 | 37186656.600 | -373.782 | 20.0
+stanton | Rayari Deltana Research Outpost | Outpost | OOC_Stanton_4_Microtech | 22461391.343 | 37185096.666 | 316.681 | 20.0
+stanton | MT SecurityCenter DRC-F2S-6 | Outpost | OOC_Stanton_4a_Calliope | 22462010.523 | 37186496.424 | -656.156 | 20.0
+stanton | Shubin Mining Facility SM0-10 | Outpost | OOC_Stanton_4_Microtech | 22462170.729 | 37184794.109 | 298.799 | 20.0
+stanton | Clear View Emergency Shelter | Outpost | OOC_Stanton_4_Microtech | 22461475.691 | 37185056.602 | 393.203 | 20.0
+stanton | Shubin Mining Facility SM0-18 | Outpost | OOC_Stanton_4_Microtech | 22463005.463 | 37185355.423 | 43.837 | 20.0
+stanton | MT SecurityCenter SLP-VC3-W | Outpost | OOC_Stanton_4a_Calliope | 22462243.519 | 37186690.092 | -287.522 | 20.0
+stanton | Port Tressler | Manmade | OOC_Stanton_4_Microtech | 22462646.724 | 37186290.818 | 808.832 | 24.0
+stanton | New Babbage | LandingZone | OOC_Stanton_4_Microtech | 22462605.975 | 37186164.329 | 743.655 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4_Microtech | 22461623.327 | 37186599.948 | 237.437 | 20.0
+stanton | Outpost 54 | Outpost | OOC_Stanton_4_Microtech | 22462198.819 | 37185759.444 | -994.363 | 20.0
+stanton | The Necropolis | Outpost | OOC_Stanton_4_Microtech | 22462148.895 | 37185582.880 | 985.651 | 20.0
+stanton | Shubin Mining Facility SM0-13 | Outpost | OOC_Stanton_4_Microtech | 22461912.434 | 37184763.656 | 97.767 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4_Microtech | 22462276.962 | 37185384.777 | -913.568 | 20.0
+stanton | Nuiqsut Emergency Shelter | Outpost | OOC_Stanton_4_Microtech | 22462835.865 | 37185537.113 | -627.225 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4_Microtech | 22462419.668 | 37185980.574 | 912.536 | 20.0
+stanton | Calhoun Pass Emergency Shelter | Outpost | OOC_Stanton_4_Microtech | 22463023.369 | 37185397.147 | 31.708 | 20.0
+stanton | Point Wain Emergency Shelter | Outpost | OOC_Stanton_4_Microtech | 22461457.812 | 37185259.707 | 611.733 | 20.0
+stanton | Hela's Regret | Outpost | OOC_Stanton_4_Microtech | 22461418.370 | 37185183.672 | -490.322 | 20.0
+stanton | Drifters | Outpost | OOC_Stanton_4_Microtech | 22461753.434 | 37186439.142 | -640.380 | 20.0
+stanton | Kelo Bottom | Outpost | OOC_Stanton_4_Microtech | 22462981.581 | 37186175.688 | -116.471 | 20.0
+stanton | Ghost Hollow | Outpost | OOC_Stanton_4_Microtech | 22461958.059 | 37186726.969 | 149.145 | 20.0
+stanton | MT SecurityCenter 6EE-GVH-9 | Outpost | OOC_Stanton_4a_Calliope | 22525647.633 | 37202832.744 | -21.655 | 20.0
+stanton | Shubin Processing Facility SPMC-5 | Outpost | OOC_Stanton_4a_Calliope | 22525571.151 | 37202715.854 | 19.441 | 20.0
+stanton | MT SecurityCenter PLM-9YW-Q | Outpost | OOC_Stanton_4a_Calliope | 22525762.698 | 37202844.396 | -134.642 | 20.0
+stanton | Shubin Processing Facility SPMC-11 | Outpost | OOC_Stanton_4a_Calliope | 22525873.849 | 37202461.481 | 131.025 | 20.0
+stanton | MT SecurityCenter FQ5-URX-8 | Outpost | OOC_Stanton_4a_Calliope | 22525695.169 | 37202849.072 | -81.202 | 20.0
+stanton | MT SecurityCenter JWB-D9L-4 | Outpost | OOC_Stanton_4a_Calliope | 22525756.036 | 37202864.652 | -95.895 | 20.0
+stanton | MT SecurityCenter VD9-87R-P | Outpost | OOC_Stanton_4a_Calliope | 22525800.707 | 37202869.945 | -94.335 | 20.0
+stanton | Shubin Processing Facility SPMC-14 | Outpost | OOC_Stanton_4a_Calliope | 22526029.844 | 37202628.083 | 71.032 | 20.0
+stanton | MT SecurityCenter H36-YBG-R | Outpost | OOC_Stanton_4a_Calliope | 22525732.647 | 37202855.764 | -101.300 | 20.0
+stanton | Shubin Processing Facility SPMC-10 | Outpost | OOC_Stanton_4a_Calliope | 22525578.249 | 37202575.096 | -48.946 | 20.0
+stanton | MT SecurityCenter DXC-25G-L | Outpost | OOC_Stanton_4a_Calliope | 22525676.267 | 37202851.538 | -33.289 | 20.0
+stanton | MT SecurityCenter CTB-B3U-1 | Outpost | OOC_Stanton_4a_Calliope | 22525658.578 | 37202840.761 | -28.744 | 20.0
+stanton | MT SecurityCenter KWS-GPZ-5 | Outpost | OOC_Stanton_4a_Calliope | 22525772.953 | 37202854.728 | -120.902 | 20.0
+stanton | Rayari Anvik Research Outpost | Outpost | OOC_Stanton_4a_Calliope | 22525616.564 | 37202521.456 | 84.724 | 20.0
+stanton | Shubin Processing Facility SPMC-3 | Outpost | OOC_Stanton_4a_Calliope | 22526040.795 | 37202637.781 | 8.830 | 20.0
+stanton | Regiment Downs | Outpost | OOC_Stanton_4a_Calliope | 22525741.138 | 37202875.668 | -52.740 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4a_Calliope | 22525604.834 | 37202724.516 | -115.725 | 20.0
+stanton | Shubin Mining Facility SMCa-6 | Outpost | OOC_Stanton_4a_Calliope | 22525851.263 | 37202882.688 | 24.936 | 20.0
+stanton | Blighter's Run | Outpost | OOC_Stanton_4a_Calliope | 22526007.985 | 37202597.564 | 110.564 | 20.0
+stanton | Hasbin Hall | Outpost | OOC_Stanton_4a_Calliope | 22525983.110 | 37202499.465 | -46.792 | 20.0
+stanton | Rayari Kaltag Research Outpost | Outpost | OOC_Stanton_4a_Calliope | 22526006.464 | 37202655.511 | -124.485 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4a_Calliope | 22525897.308 | 37202755.252 | -192.976 | 20.0
+stanton | Shubin Mining Facility SMCa-8 | Outpost | OOC_Stanton_4a_Calliope | 22525961.363 | 37202818.237 | -58.400 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4a_Calliope | 22525784.734 | 37202655.999 | 239.657 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4a_Calliope | 22525701.185 | 37202431.030 | 1.704 | 20.0
+stanton | Hard Knocks | Outpost | OOC_Stanton_4a_Calliope | 22525582.359 | 37202596.660 | 84.530 | 20.0
+stanton | Calliope | Moon | OOC_Stanton_4_Microtech | 22525801.197 | 37202649.251 | 0.000 | 402.35
+stanton | Comm Array ST4-31 | Manmade | OOC_Stanton_4a_Calliope | 22526059.702 | 37203123.444 | 24.000 | 20.0
+stanton | The Icebreaker | NavPoint | OOC_Stanton_4c_Euterpe | 22436018.665 | 37290564.503 | 66.611 | 20.0
+stanton | Bud's Growery | Outpost | OOC_Stanton_4c_Euterpe | 22436110.943 | 37290194.106 | 115.271 | 20.0
+stanton | Devlin Scrap & Salvage | Outpost | OOC_Stanton_4c_Euterpe | 22436075.656 | 37290577.557 | 25.985 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4c_Euterpe | 22436138.925 | 37290171.635 | 38.157 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4c_Euterpe | 22436028.814 | 37290360.945 | 210.648 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4c_Euterpe | 22436263.515 | 37290360.306 | -66.084 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4c_Euterpe | 22436089.972 | 37290576.908 | -17.961 | 20.0
+stanton | Adair's Retreat | Outpost | OOC_Stanton_4c_Euterpe | 22435895.322 | 37290501.179 | -4.200 | 20.0
+stanton | Shanks | Outpost | OOC_Stanton_4c_Euterpe | 22436273.355 | 37290361.807 | 18.229 | 20.0
+stanton | Euterpe | Moon | OOC_Stanton_4_Microtech | 22436060.769 | 37290366.365 | 0.000 | 373.475
+stanton | Comm Array ST4-64 | Manmade | OOC_Stanton_4c_Euterpe | 22436492.553 | 37290574.399 | 24.000 | 20.0
+stanton | Rayari McGrath Research Outpost | Outpost | OOC_Stanton_4b_Clio | 22447116.380 | 37280384.142 | -18.786 | 20.0
+stanton | Rayari Cantwell Research Outpost | Outpost | OOC_Stanton_4b_Clio | 22447225.110 | 37280685.134 | 142.842 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4b_Clio | 22447240.076 | 37280383.285 | -256.332 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4b_Clio | 22447642.410 | 37280571.691 | -251.975 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4b_Clio | 22447130.755 | 37280558.873 | 94.659 | 20.0
+stanton | RSI Event Platform | PointOfInterest | OOC_Stanton_4b_Clio | 22447504.667 | 37280651.386 | 277.561 | 20.0
+stanton | Tremonte | Outpost | OOC_Stanton_4b_Clio | 22447612.887 | 37280199.398 | 107.535 | 20.0
+stanton | Kant's Peak | Outpost | OOC_Stanton_4b_Clio | 22447378.523 | 37280690.153 | 247.966 | 20.0
+stanton | Clio | Moon | OOC_Stanton_4_Microtech | 22447442.284 | 37280469.855 | 0.000 | 504.025
+stanton | Comm Array ST4-59 | Manmade | OOC_Stanton_4b_Clio | 22447193.021 | 37280980.018 | 24.000 | 20.0
+stanton | Comm Array ST4-22 | Manmade | OOC_Stanton_4_Microtech | 22460690.065 | 37183777.220 | 24.000 | 20.0
+stanton | Seraphim Station | Manmade | OOC_Stanton_2_Crusader | -18956299.902 | -2666344.207 | 5565.883 | 24.0
+stanton | Orison | LandingZone | OOC_Stanton_2_Crusader | -18956880.483 | -2665823.194 | 5282.237 | 20.0
+stanton | Prospect Point | Outpost | OOC_Stanton_2_Crusader | -18958921.721 | -2666185.248 | 6683.686 | 20.0
+stanton | Cloudrest Retreat | Outpost | OOC_Stanton_2_Crusader | -18969572.172 | -2666380.246 | 29.007 | 20.0
+stanton | Empyrean Park | Outpost | OOC_Stanton_2_Crusader | -18961085.892 | -2657655.636 | 1509.818 | 20.0
+stanton | NT-999-XX | Outpost | OOC_Stanton_2c_Yela | -19023122.458 | -2614070.140 | 224.325 | 20.0
+stanton | Grim HEX | Manmade | OOC_Stanton_2c_Yela | -19023485.458 | -2613612.587 | -2.042 | 18.0
+stanton | Security Post Opal | Outpost | OOC_Stanton_2c_Yela | -19022675.726 | -2613899.861 | -175.019 | 20.0
+stanton | Security Post Peska | Outpost | OOC_Stanton_2c_Yela | -19022777.362 | -2613827.829 | 224.702 | 20.0
+stanton | Deakins Research Outpost | Outpost | OOC_Stanton_2c_Yela | -19022685.212 | -2614206.431 | 13.278 | 20.0
+stanton | Benson Mining Outpost | Outpost | OOC_Stanton_2c_Yela | -19022867.801 | -2614271.758 | -140.136 | 20.0
+stanton | Talarine Divide Aid Shelter | Outpost | OOC_Stanton_2c_Yela | -19022938.020 | -2613685.362 | 30.932 | 20.0
+stanton | Afterlife | Outpost | OOC_Stanton_2c_Yela | -19023171.062 | -2614149.542 | 99.058 | 20.0
+stanton | Nakamura Valley Aid Shelter | Outpost | OOC_Stanton_2c_Yela | -19023192.521 | -2613872.078 | 81.717 | 20.0
+stanton | Kosso Basin Aid Shelter | Outpost | OOC_Stanton_2c_Yela | -19022948.088 | -2614114.282 | 288.314 | 20.0
+stanton | Security Post Triolet | Outpost | OOC_Stanton_2c_Yela | -19022795.229 | -2613844.631 | 245.999 | 20.0
+stanton | Utopia | Outpost | OOC_Stanton_2c_Yela | -19022916.972 | -2613998.003 | -313.080 | 20.0
+stanton | Aston Ridge Aid Shelter | Outpost | OOC_Stanton_2c_Yela | -19022708.855 | -2613972.101 | -232.785 | 20.0
+stanton | Security Post Hasik | Outpost | OOC_Stanton_2c_Yela | -19022708.357 | -2613900.705 | 213.177 | 20.0
+stanton | ArcCorp Mining Area 157 | Outpost | OOC_Stanton_2c_Yela | -19022910.776 | -2613773.796 | 220.313 | 20.0
+stanton | Mainline | Outpost | OOC_Stanton_2c_Yela | -19022985.409 | -2613693.990 | -46.109 | 20.0
+stanton | Security Post Moka | Outpost | OOC_Stanton_2c_Yela | -19022729.104 | -2613859.499 | 210.118 | 20.0
+stanton | Rolo's Crater | Outpost | OOC_Stanton_2c_Yela | -19023041.236 | -2614187.407 | -214.861 | 20.0
+stanton | Half Stack | Outpost | OOC_Stanton_2c_Yela | -19022675.498 | -2614006.348 | -199.123 | 20.0
+stanton | Security Post Wan | Outpost | OOC_Stanton_2c_Yela | -19023125.166 | -2613942.986 | -227.454 | 20.0
+stanton | NT-999-XXII | Outpost | OOC_Stanton_2c_Yela | -19022862.234 | -2613940.213 | -303.344 | 20.0
+stanton | Connor's | Outpost | OOC_Stanton_2c_Yela | -19023056.569 | -2614250.462 | 118.129 | 20.0
+stanton | Security Post Klipra | Outpost | OOC_Stanton_2c_Yela | -19022734.279 | -2613875.290 | 224.068 | 20.0
+stanton | Security Post Walvis | Outpost | OOC_Stanton_2c_Yela | -19022814.333 | -2613833.452 | 246.987 | 20.0
+stanton | Security Post Iteke | Outpost | OOC_Stanton_2c_Yela | -19022723.053 | -2613889.352 | 221.443 | 20.0
+stanton | Yela | Moon | OOC_Stanton_2_Crusader | -19022916.799 | -2613996.152 | 0.000 | 478.65
+stanton | Comm Array ST2-76 | Manmade | OOC_Stanton_2c_Yela | -19022766.463 | -2614450.580 | 24.000 | 20.0
+stanton | Jumptown | Outpost | OOC_Stanton_2b_Daymar | -18930459.100 | -2609916.050 | -147.634 | 0
+stanton | The Garden | Outpost | OOC_Stanton_2b_Daymar | -18930715.510 | -2610012.043 | 186.026 | 20.0
+stanton | Security Post Thaquray | Outpost | OOC_Stanton_2b_Daymar | -18930546.521 | -2610248.431 | 281.360 | 20.0
+stanton | Security Post Prashad | Outpost | OOC_Stanton_2b_Daymar | -18930763.427 | -2610093.143 | 180.749 | 20.0
+stanton | TPF | Outpost | OOC_Stanton_2b_Daymar | -18930502.291 | -2609954.889 | -209.981 | 20.0
+stanton | Attritus PAF-I | Outpost | OOC_Stanton_2b_Daymar | -18930605.095 | -2610028.930 | 256.575 | 20.0
+stanton | Security Post Moluto | Outpost | OOC_Stanton_2b_Daymar | -18930350.681 | -2610125.019 | -224.163 | 20.0
+stanton | Attritus PAF-II | Outpost | OOC_Stanton_2b_Daymar | -18930597.512 | -2610027.729 | 257.946 | 20.0
+stanton | Security Post Dawu | Outpost | OOC_Stanton_2b_Daymar | -18930400.744 | -2610418.650 | 18.369 | 20.0
+stanton | NT-999-XVI | Outpost | OOC_Stanton_2b_Daymar | -18930288.644 | -2610004.710 | -24.263 | 20.0
+stanton | Security Post Yafa | Outpost | OOC_Stanton_2b_Daymar | -18930389.494 | -2610408.859 | -48.435 | 20.0
+stanton | Security Post Menian | Outpost | OOC_Stanton_2b_Daymar | -18930420.135 | -2610422.060 | -62.655 | 20.0
+stanton | Lamina PAF-I | Outpost | OOC_Stanton_2b_Daymar | -18930610.613 | -2610420.812 | -115.642 | 20.0
+stanton | Security Post Erden | Outpost | OOC_Stanton_2b_Daymar | -18930424.942 | -2610428.743 | 32.110 | 20.0
+stanton | Lamina PAF-III | Outpost | OOC_Stanton_2b_Daymar | -18930621.051 | -2610417.830 | -116.457 | 20.0
+stanton | Lamina PAF-II | Outpost | OOC_Stanton_2b_Daymar | -18930618.527 | -2610422.136 | -107.230 | 20.0
+stanton | Attritus PAF-III | Outpost | OOC_Stanton_2b_Daymar | -18930600.141 | -2610035.867 | 261.369 | 20.0
+stanton | Security Post Reawick | Outpost | OOC_Stanton_2b_Daymar | -18930434.253 | -2610420.785 | -87.862 | 20.0
+stanton | Nuen Waste Management | Outpost | OOC_Stanton_2b_Daymar | -18930558.483 | -2609865.425 | 25.478 | 20.0
+stanton | Shubin Mining Facility SCD-1 | Outpost | OOC_Stanton_2b_Daymar | -18930413.514 | -2610308.347 | 221.253 | 20.0
+stanton | Security Post Ulaga | Outpost | OOC_Stanton_2b_Daymar | -18930388.660 | -2610403.289 | -69.995 | 20.0
+stanton | Bountiful Harvest Hydroponics | Outpost | OOC_Stanton_2b_Daymar | -18930481.987 | -2610251.032 | -274.246 | 20.0
+stanton | Kudre Ore | Outpost | OOC_Stanton_2b_Daymar | -18930392.922 | -2610335.859 | -184.862 | 20.0
+stanton | Dunlow Ridge Aid Shelter | Outpost | OOC_Stanton_2b_Daymar | -18930591.389 | -2609877.834 | 75.331 | 20.0
+stanton | Wolf Point Aid Shelter | Outpost | OOC_Stanton_2b_Daymar | -18930543.959 | -2609879.699 | 95.733 | 20.0
+stanton | Eager Flats Aid Shelter | Outpost | OOC_Stanton_2b_Daymar | -18930338.994 | -2610263.683 | 190.097 | 20.0
+stanton | Tamdon Plains Aid Shelter | Outpost | OOC_Stanton_2b_Daymar | -18930677.653 | -2610183.228 | -259.849 | 20.0
+stanton | ArcCorp Mining Area 141 | Outpost | OOC_Stanton_2b_Daymar | -18930557.707 | -2609978.403 | -232.760 | 20.0
+stanton | Security Post Tavan | Outpost | OOC_Stanton_2b_Daymar | -18930384.905 | -2610397.000 | -82.131 | 20.0
+stanton | Attritus OLP | Outpost | OOC_Stanton_2b_Daymar | -18930603.084 | -2610025.905 | 269.974 | 20.0
+stanton | Brio's Breaker Yard | Outpost | OOC_Stanton_2b_Daymar | -18930716.513 | -2610319.719 | 173.849 | 20.0
+stanton | Wailing Rock | Outpost | OOC_Stanton_2b_Daymar | -18930248.269 | -2610144.434 | 44.391 | 20.0
+stanton | Lamina OLP | Outpost | OOC_Stanton_2b_Daymar | -18930619.912 | -2610431.184 | -118.207 | 20.0
+stanton | Hospice | Outpost | OOC_Stanton_2b_Daymar | -18930548.541 | -2610087.047 | -286.520 | 20.0
+stanton | Minlo Spire | Outpost | OOC_Stanton_2b_Daymar | -18930507.521 | -2610362.309 | 211.215 | 20.0
+stanton | Daymar | Moon | OOC_Stanton_2_Crusader | -18930539.540 | -2610158.765 | 0.000 | 459.75
+stanton | Comm Array ST2-47 | Manmade | OOC_Stanton_2b_Daymar | -18930975.157 | -2610305.761 | 24.000 | 20.0
+stanton | Covalex Shipping Hub Gundo | Manmade | OOC_Stanton_2b_Daymar | -18930780.738 | -2609720.788 | -300.000 | 4.0
+stanton | Security Post Chilad | Outpost | OOC_Stanton_2a_Cellin | -18987834.616 | -2709125.396 | 66.944 | 20.0
+stanton | NT-999-XV | Outpost | OOC_Stanton_2a_Cellin | -18987464.271 | -2708874.397 | 167.452 | 20.0
+stanton | Security Post Birbari | Outpost | OOC_Stanton_2a_Cellin | -18987763.557 | -2709205.203 | 81.449 | 20.0
+stanton | Security Post Awala | Outpost | OOC_Stanton_2a_Cellin | -18987369.412 | -2708976.705 | 92.301 | 20.0
+stanton | Security Post Lespin | Outpost | OOC_Stanton_2a_Cellin | -18987825.412 | -2709158.845 | 4.123 | 20.0
+stanton | Mogote Aid Shelter | Outpost | OOC_Stanton_2a_Cellin | -18987809.784 | -2708958.871 | 160.875 | 20.0
+stanton | Security Post Criska | Outpost | OOC_Stanton_2a_Cellin | -18987358.601 | -2708946.744 | 13.988 | 20.0
+stanton | Security Post Dipur | Outpost | OOC_Stanton_2a_Cellin | -18987413.525 | -2708952.099 | -160.055 | 20.0
+stanton | Security Post Gandan | Outpost | OOC_Stanton_2a_Cellin | -18987567.144 | -2709188.829 | 184.168 | 20.0
+stanton | Stone's Throw | Outpost | OOC_Stanton_2a_Cellin | -18987798.512 | -2709081.245 | -166.115 | 20.0
+stanton | Security Post Pakote | Outpost | OOC_Stanton_2a_Cellin | -18987516.895 | -2709080.987 | 232.359 | 20.0
+stanton | Consumption | Outpost | OOC_Stanton_2a_Cellin | -18987546.832 | -2709247.169 | 85.093 | 20.0
+stanton | Security Post Saktigar | Outpost | OOC_Stanton_2a_Cellin | -18987484.338 | -2709081.588 | 215.954 | 20.0
+stanton | Security Post Sharga | Outpost | OOC_Stanton_2a_Cellin | -18987508.394 | -2709065.198 | 233.874 | 20.0
+stanton | Security Post Kota | Outpost | OOC_Stanton_2a_Cellin | -18987543.871 | -2709104.806 | 232.975 | 20.0
+stanton | Ashburn Channel Aid Shelter | Outpost | OOC_Stanton_2a_Cellin | -18987608.095 | -2709267.603 | -37.129 | 20.0
+stanton | Terra Mills HydroFarm | Outpost | OOC_Stanton_2a_Cellin | -18987510.982 | -2708981.960 | 239.024 | 20.0
+stanton | Fetch | Outpost | OOC_Stanton_2a_Cellin | -18987369.359 | -2709056.755 | -84.846 | 20.0
+stanton | PRIVATE PROPERTY | Outpost | OOC_Stanton_2a_Cellin | -18987513.370 | -2709183.425 | 167.078 | 20.0
+stanton | Hickes Research Outpost | Outpost | OOC_Stanton_2a_Cellin | -18987607.849 | -2708996.570 | -260.316 | 20.0
+stanton | Tram & Myers Mining | Outpost | OOC_Stanton_2a_Cellin | -18987852.283 | -2709007.264 | -98.700 | 20.0
+stanton | Gallete Family Farms | Outpost | OOC_Stanton_2a_Cellin | -18987700.590 | -2708902.944 | 220.041 | 20.0
+stanton | Flanagan's Ravine Aid Shelter | Outpost | OOC_Stanton_2a_Cellin | -18987805.402 | -2708857.939 | 84.997 | 20.0
+stanton | Julep Ravine Aid Shelter | Outpost | OOC_Stanton_2a_Cellin | -18987722.647 | -2709065.957 | -228.950 | 20.0
+stanton | The Hollows | Outpost | OOC_Stanton_2a_Cellin | -18987608.181 | -2708808.357 | 165.520 | 20.0
+stanton | Cellin | Moon | OOC_Stanton_2_Crusader | -18987611.119 | -2709009.661 | 0.000 | 423.3497
+stanton | Security Post Kareah | Manmade | OOC_Stanton_2a_Cellin | -18987599.499 | -2709429.500 | 200.000 | 20.0
+stanton | Comm Array ST2-28 | Manmade | OOC_Stanton_2a_Cellin | -18987368.875 | -2708662.468 | 24.000 | 20.0
+stanton | Comm Array ST2-55 | Manmade | OOC_Stanton_2_Crusader | -18963563.917 | -2656157.796 | 24.000 | 20.0

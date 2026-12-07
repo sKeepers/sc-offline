@@ -45,9 +45,9 @@ const sco_plugin_info* AmmoQuery() { return &kInfo; }
 
 sco_result AmmoLoad(const sco_api* api, sco_plugin* self) {
     const sco_arg_def on[1] = { BuiltinArg("on", SCO_ARG_BOOL, "true = on, false = off") };
-    sco_result r = RegisterBuiltinCommand(api, self, kCap, "ammo.infinite", "Infinite ammo",
+    sco_result r = RegisterBuiltinCommand(api, self, kCap, "ammo.infinite", "Бесконечные боеприпасы",
         "Your weapons' magazines never run down (the Player tab's checkbox)", Infinite, on, 1);
-    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "ammo.ship_infinite", "Infinite ship ammo",
+    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "ammo.ship_infinite", "Бесконечные боеприпасы корабля",
         "The magazines of the ship you're in and the Crew target ship stay full (the Vehicles tab's checkbox)",
         ShipInfinite, on, 1);
     if (r == SCO_OK) r = api->subscribe(self, "tick", OnTick, nullptr);

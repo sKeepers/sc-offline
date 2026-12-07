@@ -446,22 +446,22 @@ bool ApplyOfflinePatches() {
 }
 
 void LogOfflinePatches() {
-    LogPatch("offline-force (IsOnline = 0)", g_isOnlinePatch);
-    LogPatch("local handshake (accept frontend connection)", g_handshakePatch);
-    LogPatch("megamap keeps record-name case", g_megamapCasePatch);
+    LogPatch("Принудительный офлайн (IsOnline = 0)", g_isOnlinePatch);
+    LogPatch("Локальное подключение к клиентскому интерфейсу", g_handshakePatch);
+    LogPatch("Сохранение регистра имён записей карты", g_megamapCasePatch);
     if (g_bootIntoPUPatch.result == PatchResult::NotRun)
         Log("[-] boot into PU: off (set SC_OFFLINE_BOOT_MAP=PU to enable)");
     else if (BootIntoAllSystems())
-        LogPatch("boot into PU, every system (frontend request -> PU_All/SC_Default)", g_bootIntoPUPatch);
+        LogPatch("Загрузка вселенной, все системы (PU_All/SC_Default)", g_bootIntoPUPatch);
     else
-        LogPatch("boot into PU (frontend request -> PU/SC_Default)", g_bootIntoPUPatch);
-    LogPatch("offline player data from %USER%\\default_1.xml", g_offlineDbPatch);
-    LogPatch("query OR-loop bound fix", g_orLoopPatch);
-    LogPatch("ASOP / fleet manager allowed on offline shard", g_asopPatch);
-    LogPatch("landing zones don't destroy spawned ships", g_noImpoundPatch);
-    LogPatch("offline contract broker + mission service (mobiGlas contracts)", g_missionServicesPatch);
-    LogPatch("party/group checks without the social service (ramming, hostility, law)", g_socialGroupPatch);
-    LogPatch("no reconnecting service streams (presence, analytics, trace, echo)", g_serviceStreamsPatch);
-    LogPatch("remote console only on this PC (127.0.0.1)", g_remoteConsolePatch);
-    LogPatch("no Optick profiler server (TCP 31318 closed)", g_profilerServerPatch);
+        LogPatch("Загрузка вселенной (PU/SC_Default)", g_bootIntoPUPatch);
+    LogPatch("Локальные данные игрока из %USER%\\default_1.xml", g_offlineDbPatch);
+    LogPatch("Исправление границ цикла OR в запросах", g_orLoopPatch);
+    LogPatch("ASOP и управление флотом в локальном мире", g_asopPatch);
+    LogPatch("Защита созданных кораблей от удаления в посадочных зонах", g_noImpoundPatch);
+    LogPatch("Локальные службы заданий и контрактов mobiGlas", g_missionServicesPatch);
+    LogPatch("Проверки групп без социальной службы (таран, враждебность, закон)", g_socialGroupPatch);
+    LogPatch("Отключение повторных подключений служебных потоков", g_serviceStreamsPatch);
+    LogPatch("Удалённая консоль только на этом ПК (127.0.0.1)", g_remoteConsolePatch);
+    LogPatch("Сервер профилировщика Optick отключён (TCP 31318 закрыт)", g_profilerServerPatch);
 }

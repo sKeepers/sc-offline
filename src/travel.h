@@ -21,3 +21,9 @@ void Travel_RequestBookmark(int index);
 void Travel_RequestSaveBookmark(const char* name);
 void Travel_RequestDeleteBookmark(int index);
 void Travel_RequestScan();
+void Travel_LoadStartup(); // after quantum storage opens, before any world ticks
+bool Travel_HasStartup();
+void Travel_StartupDescription(char* out, size_t size);
+void Travel_RequestStartupPlace(const TravelPlace& place, float altitude);
+void Travel_RequestStartupHere();
+void Travel_RequestDisableStartup();

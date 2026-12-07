@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Solution>
+	<Configurations>
+		<BuildType Name="Debug"/>
+		<BuildType Name="Release"/>
+		<Platform Name="x64"/>
+	</Configurations>
+	<Project Path="sco-dcb.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="2afe754c-18d1-3a86-9309-67752d5d0c9e">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_datacore.vcxproj"/>
+		<BuildDependency Project="sco_vfs.vcxproj"/>
+	</Project>
+	<Project Path="sco-host-sim.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="de6d84b2-3f5b-3d53-bad8-810f5ea82764">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_app.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_datacore.vcxproj"/>
+		<BuildDependency Project="sco_datacore_service.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_ipc.vcxproj"/>
+		<BuildDependency Project="sco_lua.vcxproj"/>
+		<BuildDependency Project="sco_lua_vendor.vcxproj"/>
+		<BuildDependency Project="sco_net.vcxproj"/>
+		<BuildDependency Project="sco_net_service.vcxproj"/>
+		<BuildDependency Project="sco_plugins.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+		<BuildDependency Project="sco_sqlite.vcxproj"/>
+		<BuildDependency Project="sco_storage.vcxproj"/>
+		<BuildDependency Project="sco_ui.vcxproj"/>
+		<BuildDependency Project="sco_vfs.vcxproj"/>
+	</Project>
+	<Project Path="sco-sigcheck.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="cdce9879-7a99-30e7-961d-a1e50a9f52cd">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+	</Project>
+	<Project Path="sco_app.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="944eb023-f9bc-36a3-894a-a28c68dd3b56">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_datacore.vcxproj"/>
+		<BuildDependency Project="sco_datacore_service.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_ipc.vcxproj"/>
+		<BuildDependency Project="sco_net.vcxproj"/>
+		<BuildDependency Project="sco_net_service.vcxproj"/>
+		<BuildDependency Project="sco_plugins.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+		<BuildDependency Project="sco_sqlite.vcxproj"/>
+		<BuildDependency Project="sco_storage.vcxproj"/>
+		<BuildDependency Project="sco_ui.vcxproj"/>
+		<BuildDependency Project="sco_vfs.vcxproj"/>
+	</Project>
+	<Project Path="sco_core.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="56283cdd-3a39-37bd-b121-1aeafe25a501">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Project Path="sco_datacore.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="8d34a4b2-828e-3987-a372-a6b319c05063">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_vfs.vcxproj"/>
+	</Project>
+	<Project Path="sco_datacore_service.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="cc1bc99d-b1a4-3b33-b131-31a423bf98e9">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_datacore.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_plugins.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+		<BuildDependency Project="sco_vfs.vcxproj"/>
+	</Project>
+	<Project Path="sco_engine.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="7857bd63-b096-3aee-83c1-05dbf6b5fdcb">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Project Path="sco_hook.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="89baad2a-9286-38de-b72f-79a76b065c57">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Project Path="sco_host.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="09535bdf-ea4d-321a-91a7-8f68e5c9c75e">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+	</Project>
+	<Project Path="sco_ipc.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="b2c3149f-bb03-392c-b318-1815993d23c0">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+	</Project>
+	<Project Path="sco_lua.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="8491471a-3d9b-3d53-bcc3-551b4180c448">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_lua_vendor.vcxproj"/>
+	</Project>
+	<Project Path="sco_lua_vendor.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="ab52fd76-2f04-38d4-889a-4ce1dc95b32a">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Project Path="sco_net.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="236df2c7-9dfd-325d-9869-dcbbded0dda3">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Project Path="sco_net_service.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="fa3e4106-9af7-3964-997d-c12a79b9eaf7">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_net.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+	</Project>
+	<Project Path="sco_pak.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="d0a4f9bf-57f4-357e-9a85-63bd8f8a9454">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_hook.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+		<BuildDependency Project="sco_vfs.vcxproj"/>
+	</Project>
+	<Project Path="sco_plugins.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="1c7ea09f-2c7e-30b7-b6a8-76306f09de3b">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+	</Project>
+	<Project Path="sco_runtime.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="e0dc0bd8-168b-3391-94a7-3b1f34d2f2eb">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Project Path="sco_sqlite.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="e633c476-b72f-3f8a-acd0-0abacbea6d92">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Project Path="sco_storage.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="828aa2c6-aa05-36b2-9d18-cb85d14bfd1d">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+		<BuildDependency Project="sco_sqlite.vcxproj"/>
+	</Project>
+	<Project Path="sco_ui.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="10e381c0-10ae-3c52-ad44-654795d37dd1">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+		<BuildDependency Project="sco_core.vcxproj"/>
+		<BuildDependency Project="sco_host.vcxproj"/>
+		<BuildDependency Project="sco_runtime.vcxproj"/>
+	</Project>
+	<Project Path="sco_vfs.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="3ec58bda-38fd-397f-9b93-af8f99996e7e">
+		<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+	</Project>
+	<Folder Name="/CMakePredefinedTargets/">
+		<Project Path="ALL_BUILD.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="41e5f5c4-8873-39f9-9fbe-e5ea62911d92" DefaultStartup="true">
+			<BuildDependency Project="../../ZERO_CHECK.vcxproj"/>
+			<BuildDependency Project="sco-dcb.vcxproj"/>
+			<BuildDependency Project="sco-host-sim.vcxproj"/>
+			<BuildDependency Project="sco-sigcheck.vcxproj"/>
+			<BuildDependency Project="sco_app.vcxproj"/>
+			<BuildDependency Project="sco_core.vcxproj"/>
+			<BuildDependency Project="sco_datacore.vcxproj"/>
+			<BuildDependency Project="sco_datacore_service.vcxproj"/>
+			<BuildDependency Project="sco_engine.vcxproj"/>
+			<BuildDependency Project="sco_hook.vcxproj"/>
+			<BuildDependency Project="sco_host.vcxproj"/>
+			<BuildDependency Project="sco_ipc.vcxproj"/>
+			<BuildDependency Project="sco_lua.vcxproj"/>
+			<BuildDependency Project="sco_lua_vendor.vcxproj"/>
+			<BuildDependency Project="sco_net.vcxproj"/>
+			<BuildDependency Project="sco_net_service.vcxproj"/>
+			<BuildDependency Project="sco_pak.vcxproj"/>
+			<BuildDependency Project="sco_plugins.vcxproj"/>
+			<BuildDependency Project="sco_runtime.vcxproj"/>
+			<BuildDependency Project="sco_sqlite.vcxproj"/>
+			<BuildDependency Project="sco_storage.vcxproj"/>
+			<BuildDependency Project="sco_ui.vcxproj"/>
+			<BuildDependency Project="sco_vfs.vcxproj"/>
+			<Build Solution="Debug|*" Project="false"/>
+			<Build Solution="Release|*" Project="false"/>
+		</Project>
+		<Project Path="../../ZERO_CHECK.vcxproj" Type="8bc9ceb8-8b4a-11d0-8d11-00a0c91bc942" Id="4dc5e2cb-8e1a-3bd4-904a-82ca50d1454f"/>
+	</Folder>
+</Solution>

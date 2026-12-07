@@ -70,7 +70,7 @@ sco_result NpcLoad(const sco_api* api, sco_plugin* self) {
         BuiltinArg("npc", SCO_ARG_STRING, "NPC archetype, as in npcs.txt"),
         BuiltinArg("count", SCO_ARG_INT, "How many (1 to 10)"),
     };
-    sco_result r = RegisterBuiltinCommand(api, self, kCap, "npc.spawn", "Spawn NPCs",
+    sco_result r = RegisterBuiltinCommand(api, self, kCap, "npc.spawn", "Создание NPC",
         "Spawns NPCs of an archetype in front of you, as the NPCs tab does", Spawn, spawn, 2);
     if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "npc.clear", "Clear NPCs",
         "Removes every NPC you spawned (or moves it far out of range if the game won't delete it)", Clear);

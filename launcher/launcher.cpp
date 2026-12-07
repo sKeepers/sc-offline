@@ -35,6 +35,7 @@
 #include <winsafer.h>
 #include <commctrl.h>
 #include <cctype>
+#include <clocale>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -45,6 +46,8 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#include <map>
+#include <set>
 #include "../src/version.h"
 
 #pragma comment(lib, "bcrypt.lib")
@@ -118,7 +121,7 @@ static void PauseIfOwnConsole() {
     if (GuiChild()) return;
     DWORD ids[2];
     if (GetConsoleProcessList(ids, 2) > 1) return;
-    std::printf("\nPress Enter to close this window.");
+    std::printf("\nНажмите Enter, чтобы закрыть окно.");
     std::getchar();
 }
 
@@ -140,6 +143,13 @@ static int FailCode(int code, const char* fmt, ...) {
 // sc-offline.ini: `key = value` lines; a line starting with '#' is a comment. Unknown keys are reported, not ignored.
 struct Config {
     wstring game, channel = L"LIVE", bootMap = L"PU_All", startShip = L"DRAK_Cutlass_Black", start;
+    // Flight profile start point: the body entity the mod resolves, its display name, the world
+    // position in kilometres ("x,y,z") and the altitude above that point in metres. Empty entity
+    // keeps the historical Daymar-only start (start=Daymar), so older inis keep working.
+    wstring startEntity, startPlace, startWorld;
+    int startAlt = 3000;
+    // Start above the game's own spawn point (Nyx) instead of the saved spot: no home teleport.
+    bool startNative = false;
     // What the helper changes on the PC while you play, and undoes when the game closes.
     bool firewall = true, eacHosts = true, eacRename = true;
     // After the game closes: offer to delete the logs the game wrote during this session.
@@ -154,6 +164,7 @@ struct Config {
     bool discordPresence = true;
     // Load plugins from data\plugins (sco-core's plugin loader). Off by default.
     bool plugins = false;
+    bool resume = false, autosave = true;
     // The Multiplayer tab (co-presence over sco-core's sco.net): on by default, but nothing networks
     // until the player presses Host or Join. multiplayerAllow: extra IPv4 ranges (a VPN), checked.
     bool multiplayer = true;
@@ -216,56 +227,67 @@ static bool ReadConfig(const wstring& path, Config& c) {
         wstring line = text.substr(pos, nl - pos); pos = nl + 1; ++lineNo;
         if (Trim(line).empty() || Trim(line)[0] == L'#') continue;   // whole-line comments only: paths may hold '#'
         const size_t eq = line.find(L'=');
-        if (eq == wstring::npos) { Out("[!] sc-offline.ini line %d: expected key = value\n", lineNo); continue; }
+        if (eq == wstring::npos) { Out("[!] sc-offline.ini, строка %d: ожидается ключ = значение.\n", lineNo); continue; }
         const wstring k = Trim(line.substr(0, eq)), v = Trim(line.substr(eq + 1));
         if      (!_wcsicmp(k.c_str(), L"game"))       c.game = v;
         else if (!_wcsicmp(k.c_str(), L"channel"))    { if (!v.empty()) c.channel = v; }
+        else if (!_wcsicmp(k.c_str(), L"resume")) { if(!ParseOnOff(v,c.resume)) Out("[!] resume: on или off.\n"); }
+        else if (!_wcsicmp(k.c_str(), L"autosave")) { if(!ParseOnOff(v,c.autosave)) Out("[!] autosave: on или off.\n"); }
         else if (!_wcsicmp(k.c_str(), L"boot_map"))   c.bootMap = v;
         else if (!_wcsicmp(k.c_str(), L"start_ship")) c.startShip = v;
         else if (!_wcsicmp(k.c_str(), L"start"))      c.start = v;
+        else if (!_wcsicmp(k.c_str(), L"start_entity")) c.startEntity = v;
+        else if (!_wcsicmp(k.c_str(), L"start_place"))  c.startPlace = v;
+        else if (!_wcsicmp(k.c_str(), L"start_world"))  c.startWorld = v;
+        else if (!_wcsicmp(k.c_str(), L"start_native")) { if (!ParseOnOff(v, c.startNative)) Out("[!] start_native: on или off.\n"); }
+        else if (!_wcsicmp(k.c_str(), L"start_alt")) {
+            const int alt = _wtoi(v.c_str());
+            if (alt >= 50 && alt <= 20000) c.startAlt = alt;
+            else Out("[!] start_alt: 50..20000 метров, значение пропущено.\n");
+        }
         else if (!_wcsicmp(k.c_str(), L"block_network") || !_wcsicmp(k.c_str(), L"eac_hosts") || !_wcsicmp(k.c_str(), L"eac_rename")) {
             bool& b = !_wcsicmp(k.c_str(), L"block_network") ? c.firewall : !_wcsicmp(k.c_str(), L"eac_hosts") ? c.eacHosts : c.eacRename;
-            if (!ParseOnOff(v, b)) Out("[!] sc-offline.ini line %d: %ls must be on or off\n", lineNo, k.c_str());
+            if (!ParseOnOff(v, b)) Out("[!] sc-offline.ini, строка %d: %ls должен быть on или off.\n", lineNo, k.c_str());
         }
         else if (!_wcsicmp(k.c_str(), L"crash_reports")) {
-            if (!ParseOnOff(v, c.crashReports)) Out("[!] sc-offline.ini line %d: crash_reports must be on or off\n", lineNo);
+            if (!ParseOnOff(v, c.crashReports)) Out("[!] sc-offline.ini, строка %d: crash_reports должен быть on или off.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"discord_presence")) {
-            if (!ParseOnOff(v, c.discordPresence)) Out("[!] sc-offline.ini line %d: discord_presence must be on or off\n", lineNo);
+            if (!ParseOnOff(v, c.discordPresence)) Out("[!] sc-offline.ini, строка %d: discord_presence должен быть on или off.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"plugins")) {
-            if (!ParseOnOff(v, c.plugins)) Out("[!] sc-offline.ini line %d: plugins must be on or off\n", lineNo);
+            if (!ParseOnOff(v, c.plugins)) Out("[!] sc-offline.ini, строка %d: plugins должен быть on или off.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"multiplayer")) {
-            if (!ParseOnOff(v, c.multiplayer)) Out("[!] sc-offline.ini line %d: multiplayer must be on or off\n", lineNo);
+            if (!ParseOnOff(v, c.multiplayer)) Out("[!] sc-offline.ini, строка %d: multiplayer должен быть on или off.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"multiplayer_allow")) {
             std::vector<Ipv4Range> ranges;
             if (!ParseAllowList(v, ranges, c.multiplayerAllow)) {
                 c.multiplayerAllow.clear();
-                Out("[!] sc-offline.ini line %d: multiplayer_allow must be up to 8 IPv4 ranges like 100.64.0.0/10 (/8 or narrower); ignored\n", lineNo);
+                Out("[!] sc-offline.ini, строка %d: multiplayer_allow — до 8 диапазонов IPv4, например 100.64.0.0/10 (/8 или уже). Значение пропущено.\n", lineNo);
             }
         }
         else if (!_wcsicmp(k.c_str(), L"asop")) {
-            if (!ParseOnOff(v, c.asop)) Out("[!] sc-offline.ini line %d: asop must be on or off\n", lineNo);
+            if (!ParseOnOff(v, c.asop)) Out("[!] sc-offline.ini, строка %d: asop должен быть on или off.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"asop_fleet_list")) {
             if (!_wcsicmp(v.c_str(), L"game") || !_wcsicmp(v.c_str(), L"ships")) c.asopFleetList = v;
-            else Out("[!] sc-offline.ini line %d: asop_fleet_list must be game or ships\n", lineNo);
+            else Out("[!] sc-offline.ini, строка %d: asop_fleet_list должен быть game или ships.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"check_updates")) {
-            if (!ParseOnOff(v, c.checkUpdates)) Out("[!] sc-offline.ini line %d: check_updates must be on or off\n", lineNo);
+            if (!ParseOnOff(v, c.checkUpdates)) Out("[!] sc-offline.ini, строка %d: check_updates должен быть on или off.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"update_channel")) {
             if (!_wcsicmp(v.c_str(), L"stable")) c.prereleases = false;
             else if (!_wcsicmp(v.c_str(), L"prerelease")) c.prereleases = true;
-            else Out("[!] sc-offline.ini line %d: update_channel must be stable or prerelease\n", lineNo);
+            else Out("[!] sc-offline.ini, строка %d: update_channel должен быть stable или prerelease.\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"clean_logs")) {
             if (!_wcsicmp(v.c_str(), L"ask")) c.cleanLogs = true;
-            else if (!ParseOnOff(v, c.cleanLogs)) Out("[!] sc-offline.ini line %d: clean_logs must be ask or off\n", lineNo);
+            else if (!ParseOnOff(v, c.cleanLogs)) Out("[!] sc-offline.ini, строка %d: clean_logs должен быть ask или off.\n", lineNo);
         }
-        else Out("[!] sc-offline.ini line %d: unknown key '%ls'\n", lineNo, k.c_str());
+        else Out("[!] sc-offline.ini, строка %d: неизвестный ключ «%ls».\n", lineNo, k.c_str());
     }
     return true;
 }
@@ -466,7 +488,7 @@ static size_t SkipJsonValue(const std::string& j, size_t i) {
 // The release object at body[top]: its tag and the sc-offline-<tag>.zip asset with a SHA-256 digest.
 static bool ReleaseAsset(const std::string& body, size_t top, UpdateInfo& u, std::string& why) {
     std::string tag, raw; size_t at = 0;
-    if (!JsonKey(body, top, "tag_name", tag)) { why = "unexpected reply from GitHub"; return false; }
+    if (!JsonKey(body, top, "tag_name", tag)) { why = "неожиданный ответ GitHub"; return false; }
     const std::string want = "sc-offline-" + tag + ".zip";
     if (!JsonKey(body, top, "assets", raw, &at) || at >= body.size() || body[at] != '[') { why = tag + " has no assets"; return false; }
     for (size_t i = at + 1; i < body.size();) {
@@ -497,11 +519,11 @@ static UpdateInfo CheckLatest(DWORD timeoutMs, bool prerelease, std::string* why
     UpdateInfo u;
     std::string body, w;
     const wstring url = prerelease ? wstring(kReleasesList) : wstring(kReleasesApi);
-    if (!HttpGet(url, body, timeoutMs, 4u << 20)) { if (why) *why = "couldn't reach GitHub"; return u; }
+    if (!HttpGet(url, body, timeoutMs, 4u << 20)) { if (why) *why = "GitHub недоступен"; return u; }
     // One release object (stable) or an array of them (prerelease); take the newest acceptable one.
     std::vector<size_t> tops;
     size_t first = body.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos) { if (why) *why = "unexpected reply from GitHub"; return u; }
+    if (first == std::string::npos) { if (why) *why = "неожиданный ответ GitHub"; return u; }
     if (body[first] == '{') tops.push_back(first);
     else if (body[first] == '[')
         for (size_t i = first + 1; i < body.size();) {
@@ -515,7 +537,7 @@ static UpdateInfo CheckLatest(DWORD timeoutMs, bool prerelease, std::string* why
         std::string tag, pre, draft;
         if (!JsonKey(body, top, "tag_name", tag)) continue;
         JsonKey(body, top, "prerelease", pre); JsonKey(body, top, "draft", draft);
-        if (draft == "true" || (!prerelease && pre == "true")) { if (tops.size() == 1) w = "latest release is a pre-release"; continue; }
+        if (draft == "true" || (!prerelease && pre == "true")) { if (tops.size() == 1) w = "последний релиз — предварительный"; continue; }
         if (newestSeen.empty() || VersionGreater(tag, newestSeen)) newestSeen = tag;
         if (!VersionGreater(tag, SCO_VERSION)) continue;
         if (!best.empty() && !VersionGreater(tag, best)) continue;
@@ -523,7 +545,7 @@ static UpdateInfo CheckLatest(DWORD timeoutMs, bool prerelease, std::string* why
         if (ReleaseAsset(body, top, cand, candWhy)) { u = cand; best = tag; }
         else w = candWhy;
     }
-    if (u.tag.empty() && why) *why = !w.empty() ? w : newestSeen.empty() ? std::string("no releases found") : "up to date (latest " + newestSeen + ")";
+    if (u.tag.empty() && why) *why = !w.empty() ? w : newestSeen.empty() ? std::string("релизы не найдены") : "установлена последняя версия (" + newestSeen + ")";
     return u;
 }
 
@@ -874,14 +896,14 @@ static bool StageZip(const wstring& root, const wstring& zipPath, const std::str
     const wstring tar = wstring(sys) + L"\\tar.exe";
     DWORD code = 1;
     if (!IsFile(tar) || !RunWait(tar, L"\"" + tar + L"\" -xf \"" + zipPath + L"\" -C \"" + ex + L"\"", ex, code) || code) {
-        Out("[!] couldn't unpack the zip (Windows' tar.exe %s); nothing changed.\n"
+        Out("[!] Не удалось распаковать архив (tar.exe: %s). Изменений нет.\n"
             "    Update by hand: %s\n", IsFile(tar) ? "failed" : "is missing", "https://github.com/scubamount/sc-offline/releases/latest");
         return false;
     }
     const wstring pkg = ex + L"\\sc-offline-" + Wide(tag);
     Manifest man; std::string why;
     if (!LoadManifest(pkg, tag, man, why) || !VerifyAgainstManifest(pkg, man, why)) {
-        Out("[!] the release's manifest check failed (%s); nothing changed\n", why.c_str());
+        Out("[!] Манифест релиза не прошёл проверку (%s). Изменений нет.\n", why.c_str());
         return false;
     }
     for (const wstring& rel : FilesUnder(ex)) {
@@ -890,10 +912,10 @@ static bool StageZip(const wstring& root, const wstring& zipPath, const std::str
         const wstring sub = inPkg ? rel.substr(prefix.size()) : rel;
         bool listed = inPkg && !_wcsicmp(sub.c_str(), L"manifest.json");
         for (const ManifestFile& f : man.files) if (inPkg && !_wcsicmp(SafeRelPath(f.path).c_str(), sub.c_str())) { listed = true; break; }
-        if (!listed) { Out("[!] the zip holds %ls, which its manifest doesn't list; nothing changed\n", rel.c_str()); return false; }
+        if (!listed) { Out("[!] В архиве есть %ls, отсутствующий в манифесте. Изменений нет.\n", rel.c_str()); return false; }
     }
     if (!IsFile(pkg + L"\\sc-offline.exe") || !IsFile(pkg + L"\\dinput8.dll")) {
-        Out("[!] the release doesn't hold sc-offline.exe and dinput8.dll; nothing changed\n");
+        Out("[!] В релизе нет sc-offline.exe и dinput8.dll. Изменений нет.\n");
         return false;
     }
     CreateDirectoryW(staged.c_str(), nullptr);
@@ -902,15 +924,15 @@ static bool StageZip(const wstring& root, const wstring& zipPath, const std::str
         const size_t cut = rel.find_last_of(L'\\');
         if (cut != wstring::npos) SHCreateDirectoryExW(nullptr, (staged + L"\\" + rel.substr(0, cut)).c_str(), nullptr);
         if (!CopyFileW((pkg + L"\\" + rel).c_str(), (staged + L"\\" + rel).c_str(), FALSE)) {
-            Out("[!] couldn't stage %ls (error %lu); nothing changed\n", rel.c_str(), GetLastError()); return false;
+            Out("[!] Не удалось подготовить %ls (ошибка %lu). Изменений нет.\n", rel.c_str(), GetLastError()); return false;
         }
     }
     if (!CopyFileW((pkg + L"\\manifest.json").c_str(), (staged + L"\\manifest.json").c_str(), FALSE) ||
         !VerifyAgainstManifest(staged, man, why)) {
-        Out("[!] staging failed (%s); nothing changed\n", why.empty() ? "manifest.json" : why.c_str()); return false;
+        Out("[!] Подготовка не удалась (%s). Изменений нет.\n", why.empty() ? "manifest.json" : why.c_str()); return false;
     }
     RemoveTree(ex);
-    Out("[+] all %zu files match the release manifest (%s); staged\n", man.files.size(), man.tag.c_str());
+    Out("[+] Все %zu файлов соответствуют манифесту (%s) и подготовлены.\n", man.files.size(), man.tag.c_str());
     return true;
 }
 
@@ -923,7 +945,7 @@ static bool StageUpdate(const wstring& here, const UpdateInfo& u) {
     ULARGE_INTEGER freeBytes{};
     const unsigned long long need = (u.size ? u.size : (64ull << 20)) * 6 + (32ull << 20);
     if (GetDiskFreeSpaceExW(root.c_str(), &freeBytes, nullptr, nullptr) && freeBytes.QuadPart < need) {
-        Out("[!] not enough free disk space for the update (%llu MB free, %llu MB needed); nothing changed\n",
+        Out("[!] Недостаточно места: свободно %llu МБ, нужно %llu МБ. Изменений нет.\n",
             freeBytes.QuadPart >> 20, need >> 20);
         return false;
     }
@@ -931,16 +953,16 @@ static bool StageUpdate(const wstring& here, const UpdateInfo& u) {
     std::string zip;
     // D3: the timeout is per read (a stalled download), not for the whole file; one retry.
     bool got = HttpGet(Wide(u.zipUrl), zip, 30000, 256u << 20);
-    if (!got) { Out("[i] the download stalled or failed; trying once more\n"); got = HttpGet(Wide(u.zipUrl), zip, 30000, 256u << 20); }
-    if (!got) { Out("[!] download failed; nothing changed\n"); return false; }
+    if (!got) { Out("[i] Загрузка остановилась. Повторная попытка.\n"); got = HttpGet(Wide(u.zipUrl), zip, 30000, 256u << 20); }
+    if (!got) { Out("[!] Загрузка не удалась. Изменений нет.\n"); return false; }
     const std::string digest = Sha256(zip);
     if (digest != u.sha256) {
-        Out("[!] the download doesn't match GitHub's SHA-256 (got %s, expected %s); nothing changed\n", digest.c_str(), u.sha256.c_str());
+        Out("[!] SHA-256 не совпадает с GitHub (получен %s, ожидается %s). Изменений нет.\n", digest.c_str(), u.sha256.c_str());
         return false;
     }
-    Out("[+] SHA-256 matches GitHub's digest\n");
+    Out("[+] SHA-256 совпадает с данными GitHub.\n");
     const wstring zipPath = root + L"\\" + Wide(u.zipName);
-    if (!WriteAll(zipPath, zip)) { Out("[!] couldn't save the download; nothing changed\n"); return false; }
+    if (!WriteAll(zipPath, zip)) { Out("[!] Не удалось сохранить загрузку. Изменений нет.\n"); return false; }
     const bool ok = StageZip(root, zipPath, u.tag);
     DeleteFileW(zipPath.c_str());
     if (!ok) { RemoveTree(root + L"\\staged"); RemoveTree(root + L"\\new"); }
@@ -954,10 +976,10 @@ static bool SelfTestPasses(const wstring& here, const std::string& tag);
 static bool SwapStaged(const wstring& here, const wstring& staged, const std::string& tag) {
     // D4: never swap files under a running game (it may hold dinput8.dll, and the player would get
     // a half-updated mod on the next start).
-    if (GameRunning()) { Out("[!] %ls is running; close it before updating. Nothing changed\n", kGameExe); return false; }
+    if (GameRunning()) { Out("[!] %ls запущен. Закройте его перед обновлением. Изменений нет.\n", kGameExe); return false; }
     Manifest man; std::string why;
     if (!LoadManifest(staged, tag, man, why) || !VerifyAgainstManifest(staged, man, why)) {
-        Out("[!] the staged update doesn't match its manifest (%s); nothing changed\n", why.c_str());
+        Out("[!] Подготовленное обновление не соответствует манифесту (%s). Изменений нет.\n", why.c_str());
         return false;
     }
     CreateDirectoryW((here + L"\\data").c_str(), nullptr);
@@ -987,15 +1009,15 @@ static bool SwapStaged(const wstring& here, const wstring& staged, const std::st
         const bool had = IsFile(dst);
         if (!JournalLine(here, std::string(had ? "R " : "N ") + Narrow(rel))) { DeleteFileW(fresh.c_str()); ok = false; break; }
         if (had && !MoveRetrying(dst, dst + L".update-old", MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-            Out("[!] couldn't move %ls aside (error %lu)\n", rel.c_str(), GetLastError()); DeleteFileW(fresh.c_str()); ok = false; break;
+            Out("[!] Не удалось сохранить старый %ls (ошибка %lu).\n", rel.c_str(), GetLastError()); DeleteFileW(fresh.c_str()); ok = false; break;
         }
         if (!MoveRetrying(fresh, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) || FileSha256(dst) != mf.sha256) {
-            Out("[!] couldn't put %ls in place (error %lu)\n", rel.c_str(), GetLastError()); DeleteFileW(fresh.c_str()); ok = false; break;
+            Out("[!] Не удалось установить %ls (ошибка %lu).\n", rel.c_str(), GetLastError()); DeleteFileW(fresh.c_str()); ok = false; break;
         }
         ++(had ? replaced : added); ++done;
     }
     if (!ok) {
-        Out("[!] update failed; putting the old files back\n");
+        Out("[!] Обновление не удалось. Восстановление старых файлов.\n");
         RollBackUpdate(here);
         DeleteFileW(Journal(here).c_str());
         return false;
@@ -1003,14 +1025,14 @@ static bool SwapStaged(const wstring& here, const wstring& staged, const std::st
     // D5: the new launcher must start. If its --self-test fails, the old files go back; the
     // .update-old copies stay until the next good start (SettlePreviousUpdate) either way.
     if (!SelfTestPasses(here, tag)) {
-        Out("[!] the new sc-offline.exe failed its self-test; putting the old files back\n");
+        Out("[!] Новый sc-offline.exe не прошёл самопроверку. Восстановление старых файлов.\n");
         RollBackUpdate(here);
         DeleteFileW(Journal(here).c_str());
         return false;
     }
     if (IsFile(staged + L"\\sc-offline.ini")) MergeIni(here, staged + L"\\sc-offline.ini", tag);
     JournalLine(here, "done");
-    Out("[+] updated to %s: %d files replaced, %d added; your saves and sc-offline.ini were kept\n", tag.c_str(), replaced, added);
+    Out("[+] Обновлено до %s: заменено %d файлов, добавлено %d. Сохранения и ini оставлены.\n", tag.c_str(), replaced, added);
     return true;
 }
 
@@ -1019,16 +1041,16 @@ static bool SwapStaged(const wstring& here, const wstring& staged, const std::st
 // starts the game or relaunches, so the new launcher (and the game) still start with normal rights.
 static bool SwapMaybeElevated(const wstring& here, const wstring& staged, const std::string& tag) {
     if (CanWriteTo(here) && CanWriteTo(here + L"\\data")) return SwapStaged(here, staged, tag);
-    Out("[i] this folder needs administrator rights to update; Windows will ask once.\n"
-        "    (Only the file swap runs as administrator; the game never does.)\n");
+    Out("[i] Для обновления этой папки Windows запросит права администратора.\n"
+        "    Права нужны только для замены файлов, игра запускается без них.\n");
     wchar_t self[MAX_PATH * 2]; GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
     const wstring args = L"--elevated-update " + Wide(tag) + L" \"" + staged + L"\"";
     SHELLEXECUTEINFOW sei{}; sei.cbSize = sizeof(sei); sei.fMask = SEE_MASK_NOCLOSEPROCESS;
     sei.lpVerb = L"runas"; sei.lpFile = self; sei.lpParameters = args.c_str(); sei.lpDirectory = here.c_str(); sei.nShow = SW_SHOWNORMAL;
-    if (!ShellExecuteExW(&sei) || !sei.hProcess) { Out("[!] administrator rights refused; nothing changed\n"); return false; }
+    if (!ShellExecuteExW(&sei) || !sei.hProcess) { Out("[!] В правах администратора отказано. Изменений нет.\n"); return false; }
     WaitForSingleObject(sei.hProcess, INFINITE);
     DWORD code = 1; GetExitCodeProcess(sei.hProcess, &code); CloseHandle(sei.hProcess);
-    if (code) { Out("[!] the update failed (exit %lu); see data\\launcher.log. Your current version is unchanged.\n", code); return false; }
+    if (code) { Out("[!] Обновление не удалось (код %lu). См. data\\launcher.log. Текущая версия сохранена.\n", code); return false; }
     return true;
 }
 
@@ -1070,13 +1092,13 @@ static bool SelfTestPasses(const wstring& here, const std::string& tag) {
         SaferCloseLevel(level);
     }
     if (!started) started = CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, here.c_str(), &si, &pi) != 0;
-    if (!started) { Out("[!] couldn't start the new sc-offline.exe (error %lu)\n", GetLastError()); return false; }
+    if (!started) { Out("[!] Не удалось запустить новый sc-offline.exe (ошибка %lu).\n", GetLastError()); return false; }
     DWORD code = 1;
-    if (WaitForSingleObject(pi.hProcess, 30000) != WAIT_OBJECT_0) { TerminateProcess(pi.hProcess, 1); WaitForSingleObject(pi.hProcess, 5000); Out("[!] the new sc-offline.exe hung in its self-test\n"); }
+    if (WaitForSingleObject(pi.hProcess, 30000) != WAIT_OBJECT_0) { TerminateProcess(pi.hProcess, 1); WaitForSingleObject(pi.hProcess, 5000); Out("[!] Новый sc-offline.exe завис при самопроверке.\n"); }
     else GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    if (code) { Out("[!] the new sc-offline.exe --self-test exited %lu\n", code); return false; }
-    Out("[+] the new sc-offline.exe passed its self-test\n");
+    if (code) { Out("[!] Самопроверка нового sc-offline.exe завершилась с кодом %lu.\n", code); return false; }
+    Out("[+] Новый sc-offline.exe прошёл самопроверку.\n");
     return true;
 }
 
@@ -1085,10 +1107,10 @@ static bool SelfTestPasses(const wstring& here, const std::string& tag) {
 // nothing, reads no network.
 static int SelfTest(const std::string& tag) {
     const wstring here = ExeDir();
-    if (tag != std::string("v") + SCO_VERSION) { std::printf("self-test: this is %s, expected %s\n", SCO_VERSION, tag.c_str()); return 2; }
-    if (Sha256("abc") != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") { std::printf("self-test: SHA-256 broken\n"); return 3; }
-    if (!IsFile(here + L"\\dinput8.dll")) { std::printf("self-test: no dinput8.dll beside sc-offline.exe\n"); return 4; }
-    std::printf("self-test: sc-offline %s ok\n", SCO_VERSION);
+    if (tag != std::string("v") + SCO_VERSION) { std::printf("Самопроверка: версия %s, ожидается %s.\n", SCO_VERSION, tag.c_str()); return 2; }
+    if (Sha256("abc") != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") { std::printf("Самопроверка: ошибка SHA-256.\n"); return 3; }
+    if (!IsFile(here + L"\\dinput8.dll")) { std::printf("Самопроверка: рядом с программой нет dinput8.dll.\n"); return 4; }
+    std::printf("Самопроверка: sc-offline %s — успешно.\n", SCO_VERSION);
     return 0;
 }
 
@@ -1127,7 +1149,7 @@ static void Relaunch(const wstring& here) {
     STARTUPINFOW si{}; si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, here.c_str(), &si, &pi)) {
-        Out("[!] couldn't start the new launcher (error %lu); run sc-offline.exe again\n", GetLastError());
+        Out("[!] Не удалось запустить новый лаунчер (ошибка %lu). Запустите sc-offline.exe снова.\n", GetLastError());
         PauseIfOwnConsole();
         ExitProcess(kExitError);
     }
@@ -1221,7 +1243,7 @@ static DWORD WINAPI PresenceThread(void* arg) {
             const bool set = ready && PipeWrite(pipe, 1, ActivityJson(p.gamePid, p.start)) &&
                              PipeRead(pipe, op, reply, 3000) && reply.find("\"ERROR\"") == std::string::npos;
             if (set) {
-                Out("Discord:  showing \"Playing sc-offline\" on your profile (discord_presence = off hides it)\n");
+                Out("Discord: отображается статус игры (discord_presence = off скрывает его).\n");
                 // Hold the pipe open (closing it clears the status); drain anything Discord sends.
                 while (WaitForSingleObject(p.stop, 1000) == WAIT_TIMEOUT) {
                     DWORD avail = 0;
@@ -1234,9 +1256,9 @@ static DWORD WINAPI PresenceThread(void* arg) {
                 continue;   // Discord restarted: try again
             }
             CloseHandle(pipe);
-            if (!told) { Out("Discord:  couldn't set the status (%s)\n", ready ? "Discord refused it" : "no answer"); told = true; }
+            if (!told) { Out("Discord: не удалось установить статус (%s).\n", ready ? "Discord refused it" : "no answer"); told = true; }
         } else if (!told) {
-            if (g_log) { std::fprintf(g_log, "Discord:  not running; no status shown\n"); std::fflush(g_log); }
+            if (g_log) { std::fprintf(g_log, "Discord: приложение не запущено, статус не отображается.\n"); std::fflush(g_log); }
             told = true;
         }
         if (WaitForSingleObject(p.stop, 15000) == WAIT_OBJECT_0) return 0;
@@ -1402,23 +1424,23 @@ static bool AskYes(const char* question) {
 
 static void OfferToCleanLogs(const wstring& channelDir, ULONGLONG since) {
     const std::vector<wstring> files = SessionLogs(channelDir, since);
-    if (files.empty()) { Out("Logs:     the game wrote no logs this session\n"); return; }
-    Out("\nThe game wrote these logs during this modded session:\n");
+    if (files.empty()) { Out("Журналы: игра не создала файлов за эту сессию.\n"); return; }
+    Out("\nИгра создала эти журналы во время сессии с модом:\n");
     for (const wstring& f : files) Out("    %ls\n", f.c_str());
-    Out("Deleting them removes the record of this session from your game folder. Keep Game.log if you\n"
-        "want to report a bug. Older logs are not touched. (clean_logs = off in sc-offline.ini skips this.)\n");
-    if (!AskYes("Delete these files?")) { Out("Logs:     kept\n"); return; }
-    if (!AskYes("Are you sure? They can't be recovered.")) { Out("Logs:     kept\n"); return; }
+    Out("Удаление уберёт журналы этой сессии из папки игры. Оставьте Game.log, если\n"
+        "хотите сообщить об ошибке. Старые журналы сохраняются. Отключение вопроса: clean_logs = off.\n");
+    if (!AskYes("Удалить эти файлы?")) { Out("Журналы: сохранены.\n"); return; }
+    if (!AskYes("Вы уверены? Восстановить файлы будет нельзя.")) { Out("Журналы: сохранены.\n"); return; }
     int gone = 0, failed = 0, denied = 0;
     for (const wstring& f : files) {
         if (DeleteFileW(f.c_str())) ++gone;
         else if (GetLastError() == ERROR_ACCESS_DENIED) ++denied;
-        else { ++failed; Out("[!] couldn't delete %ls (error %lu)\n", f.c_str(), GetLastError()); }
+        else { ++failed; Out("[!] Не удалось удалить %ls (ошибка %lu).\n", f.c_str(), GetLastError()); }
     }
     if (denied) {
         // Issue #16: the game folder needs administrator rights. One UAC prompt; the elevated run
         // works out this session's files again itself (DeleteSessionLogs), it isn't handed a list.
-        Out("[i] %d file%s need administrator rights to delete; Windows will ask once.\n", denied, denied == 1 ? "" : "s");
+        Out("[i] Для удаления %d файл%s Windows запросит права администратора.\n", denied, denied == 1 ? "" : "s");
         wchar_t self[MAX_PATH * 2]; GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
         const wstring args = L"--delete-logs \"" + channelDir + L"\" " + std::to_wstring(since);
         SHELLEXECUTEINFOW sei{}; sei.cbSize = sizeof(sei); sei.fMask = SEE_MASK_NOCLOSEPROCESS;
@@ -1429,9 +1451,9 @@ static void OfferToCleanLogs(const wstring& channelDir, ULONGLONG since) {
         }
         const size_t left = SessionLogs(channelDir, since).size();
         if (code == 0 && left == 0) gone += denied;
-        else { failed += (int)left; Out("[!] %zu file%s still there (administrator rights refused?)\n", left, left == 1 ? "" : "s"); }
+        else { failed += (int)left; Out("[!] Осталось %zu файл%s. Возможно, отказано в правах администратора.\n", left, left == 1 ? "" : "s"); }
     }
-    Out("Logs:     deleted %d file%s%s\n", gone, gone == 1 ? "" : "s", failed ? "; see above for the rest" : "");
+    Out("Журналы: удалено %d файл%s%s.\n", gone, gone == 1 ? "" : "s", failed ? "; остальное см. выше" : "");
 }
 
 // --delete-logs <channel folder> <since>: the elevated half of OfferToCleanLogs. Only acts on a
@@ -1482,7 +1504,7 @@ static void FromRemembered(const wstring& here, const wstring& channel, std::vec
     if (!ReadAll(RememberedPathFile(here), bytes)) return;
     wstring w(bytes.size(), L'\0');
     w.resize(MultiByteToWideChar(CP_UTF8, 0, bytes.data(), (int)bytes.size(), w.data(), (int)w.size()));
-    AddFound(out, ToBin64(Trim(w), channel), "remembered from your last run");
+    AddFound(out, ToBin64(Trim(w), channel), "по сохранённому пути прошлого запуска");
 }
 
 // HKLM/HKCU ...\Uninstall\*: the RSI Launcher's InstallLocation is usually
@@ -1513,7 +1535,7 @@ static void FromUninstallKeys(const wstring& channel, std::vector<Found>& out) {
                 const size_t cut = l.find_last_of(L"\\/");
                 if (cut != wstring::npos) bin = ToBin64(l.substr(0, cut), channel);
             }
-            AddFound(out, bin, "from the RSI Launcher's install entry");
+            AddFound(out, bin, "по записи установки RSI Launcher");
         }
         RegCloseKey(h);
     }
@@ -1951,11 +1973,11 @@ static void OfferCrashReport(const wstring& here, const wstring& channelDir, ULO
     if (crash.empty()) return;
     int dumps = 0;
     for (const wstring& f : crash) if (!IsTextReport(f)) ++dumps;
-    Out("\n[!] the game crashed this session (%zu file%s in %ls\\Crashes).\n", crash.size(), crash.size() == 1 ? "" : "s", channelDir.c_str());
-    Out("    A crash report zips mod.log, launcher.log, Game.log and the crash text files into data\\crash-reports,\n"
-        "    with your RSI handle, account numbers and Windows user name replaced. Nothing is sent: you attach\n"
-        "    the zip to the bug form yourself.%s\n", dumps ? " Memory dumps (.dmp) are left out; they can't be redacted." : "");
-    if (!AskYes("Make a crash report?")) { Out("Crash:    no report made\n"); return; }
+    Out("\n[!] В этой сессии игра завершилась со сбоем (%zu файл%s в %ls\\Crashes).\n", crash.size(), crash.size() == 1 ? "" : "s", channelDir.c_str());
+    Out("    Отчёт соберёт mod.log, launcher.log, Game.log и текстовые файлы сбоя в data\\crash-reports,\n"
+        "    заменив имя RSI, номера аккаунта и имя пользователя Windows. Автоотправки нет: приложите\n"
+        "    архив к сообщению об ошибке самостоятельно.%s\n", dumps ? " Дампы памяти (.dmp) исключаются: их нельзя обезличить." : "");
+    if (!AskYes("Создать отчёт о сбое?")) { Out("Сбой: отчёт не создан.\n"); return; }
 
     struct Item { wstring src; wstring name; };
     std::vector<Item> items = { { here + L"\\data\\mod.log", L"mod.log" }, { here + L"\\data\\launcher.log", L"launcher.log" },
@@ -1994,10 +2016,10 @@ static void OfferCrashReport(const wstring& here, const wstring& channelDir, ULO
     const bool zipped = IsFile(tar) && RunWait(tar, L"\"" + tar + L"\" -a -cf \"" + zip + L"\" -C \"" + stage + L"\" .", stage, code) && code == 0;
     if (zipped) RemoveTree(stage);
     const wstring made = zipped ? zip : stage;
-    Out("Crash:    report saved: %ls (%d file%s%s)\n", made.c_str(), put, put == 1 ? "" : "s",
-        zipped ? "" : "; tar.exe failed, so it is a folder - zip it yourself");
-    Out("          Look through it before you share it: the redaction covers handle, IDs and user name only.\n");
-    if (!AskYes("Open the bug form in your browser (you attach the zip there)?")) return;
+    Out("Сбой: отчёт сохранён: %ls (%d файл%s%s).\n", made.c_str(), put, put == 1 ? "" : "s",
+        zipped ? "" : "; tar.exe не сработал, упакуйте папку в архив самостоятельно");
+    Out("          Перед отправкой просмотрите отчёт: заменяются только имя RSI, ID и имя пользователя.\n");
+    if (!AskYes("Открыть форму сообщения об ошибке в браузере? Архив нужно приложить самостоятельно.")) return;
     const std::string url = "https://github.com/scubamount/sc-offline/issues/new?template=bug.yml&title=" +
         UrlEncode("Crash: ") + "&version=" + UrlEncode(SCO_VERSION) + "&game=" + UrlEncode(gameBuild) +
         "&os=" + UrlEncode(OnWine() ? "Linux (Wine/Proton)" : "Windows");
@@ -2181,9 +2203,9 @@ static std::string PcChangesLeft() {
 
 static void DescribePcChanges(const std::string& rec) {
     for (const FwRule& r : kFwRules)
-        if (Field(rec, r.key) == "added") Out("          - firewall rule \"%ls\"\n", r.name);
-    if (Field(rec, "hosts") == "added")    Out("          - hosts line for %s\n", kEacHost);
-    if (Field(rec, "eac") == "renamed")    Out("          - EasyAntiCheat_EOS.exe renamed to .bak\n");
+        if (Field(rec, r.key) == "added") Out("          - правило брандмауэра «%ls»\n", r.name);
+    if (Field(rec, "hosts") == "added")    Out("          - строка hosts для %s\n", kEacHost);
+    if (Field(rec, "eac") == "renamed")    Out("          - EasyAntiCheat_EOS.exe переименован в .bak\n");
 }
 
 // Undoes what the record says this launcher did, then deletes the record. 0 ok, 5 something stayed.
@@ -2192,19 +2214,19 @@ static int UndoPcChanges(bool dry) {
     if (rec.empty()) return 0;
     int rc = 0;
     for (const FwRule& r : kFwRules) {
-        if (Field(rec, r.key) == "added" && Step(dry, "remove the firewall rule \"%ls\"", r.name) &&
+        if (Field(rec, r.key) == "added" && Step(dry, "удалить правило брандмауэра «%ls»", r.name) &&
             !DeleteFirewallRule(r.name) && FirewallRuleExists(r.name)) {
-            Out("[!] couldn't remove the firewall rule; remove \"%ls\" in Windows Defender Firewall\n", r.name); rc = 5;
+            Out("[!] Не удалось удалить правило. Уберите «%ls» в брандмауэре Windows.\n", r.name); rc = 5;
         }
     }
-    if (Field(rec, "hosts") == "added" && Step(dry, "remove sc-offline's line from the hosts file")) {
+    if (Field(rec, "hosts") == "added" && Step(dry, "убрать строку sc-offline из hosts")) {
         if (RemoveHostsLine()) FlushDns();
-        else { Out("[!] couldn't edit %ls (error %lu); delete the %s line by hand\n", HostsPath().c_str(), GetLastError(), kEacHost); rc = 5; }
+        else { Out("[!] Не удалось изменить %ls (ошибка %lu). Удалите строку %s вручную.\n", HostsPath().c_str(), GetLastError(), kEacHost); rc = 5; }
     }
-    if (Field(rec, "eac") == "renamed" && Step(dry, "rename EasyAntiCheat_EOS.exe.bak back")) {
+    if (Field(rec, "eac") == "renamed" && Step(dry, "восстановить имя EasyAntiCheat_EOS.exe.bak")) {
         const wstring exe = EacExe(), bak = exe + L".bak";
         if (IsFile(bak) && !IsFile(exe) && !MoveFileExW(bak.c_str(), exe.c_str(), 0)) {
-            Out("[!] couldn't rename %ls back (error %lu)\n", bak.c_str(), GetLastError()); rc = 5;
+            Out("[!] Не удалось восстановить имя %ls (ошибка %lu).\n", bak.c_str(), GetLastError()); rc = 5;
         }
     }
     if (rc == 0 && !dry) DeleteFileW(PcChangesPath().c_str());
@@ -2233,45 +2255,45 @@ static int ApplyPcChanges(const PcWanted& w, const wstring& gameExe, bool dry) {
         const wstring exes[] = { gameExe, RsiLauncherExe(bin), CrashHandlerExe(bin) };
         std::vector<Ipv4Range> allow;
         wstring allowText;
-        if (w.lan && !ParseAllowList(w.allow, allow, allowText)) { Out("[!] multiplayer_allow ignored (not a list of IPv4 ranges)\n"); allow.clear(); allowText.clear(); }
+        if (w.lan && !ParseAllowList(w.allow, allow, allowText)) { Out("[!] multiplayer_allow пропущен: ожидается список диапазонов IPv4.\n"); allow.clear(); allowText.clear(); }
         for (size_t i = 0; i < ARRAYSIZE(exes); ++i) {   // kFwRules' first three: the block rules
             const FwRule& r = kFwRules[i];
-            if (exes[i].empty()) { if (i == 1) Out("[i] RSI Launcher.exe not found; not blocking it\n"); continue; }
-            if (Field(rec, r.key) == "added" && !dry && FirewallRuleExists(r.name)) Out("[i] firewall rule \"%ls\" already in place\n", r.name);
-            else if (Step(dry, "add a firewall rule blocking %ls", exes[i].c_str())) {
+            if (exes[i].empty()) { if (i == 1) Out("[i] RSI Launcher.exe не найден; правило для него не создаётся.\n"); continue; }
+            if (Field(rec, r.key) == "added" && !dry && FirewallRuleExists(r.name)) Out("[i] Правило брандмауэра «%ls» уже существует.\n", r.name);
+            else if (Step(dry, "добавить правило блокировки %ls", exes[i].c_str())) {
                 const wstring remote = i == 0 && w.lan ? BlockedOutsideLan(allow) : L"";
                 bool added = AddFirewallRule(r.name, exes[i], remote);
                 if (!added && !remote.empty()) {   // fail closed: block every address, as without multiplayer
                     DeleteFirewallRule(r.name);
-                    Out("[!] couldn't leave your LAN open in the firewall rule; blocking every address (multiplayer can't reach other PCs)\n");
+                    Out("[!] Не удалось оставить доступ к локальной сети. Все адреса заблокированы; сетевая сессия недоступна.\n");
                     added = AddFirewallRule(r.name, exes[i]);
                 }
-                if (!added) { Out("[!] couldn't add the firewall rule (netsh failed)\n"); DeleteFirewallRule(r.name); return 5; }
+                if (!added) { Out("[!] Не удалось добавить правило брандмауэра (ошибка netsh).\n"); DeleteFirewallRule(r.name); return 5; }
                 record(r.key, "added");
             }
         }
         if (w.lan) {
-            if (Field(rec, "fw_mp") == "added" && !dry && FirewallRuleExists(kMpRule)) Out("[i] firewall rule \"%ls\" already in place\n", kMpRule);
-            else if (Step(dry, "add a firewall rule letting your LAN%ls reach %ls over UDP (multiplayer)", allowText.empty() ? L"" : L" and multiplayer_allow", gameExe.c_str())) {
+            if (Field(rec, "fw_mp") == "added" && !dry && FirewallRuleExists(kMpRule)) Out("[i] Правило брандмауэра «%ls» уже существует.\n", kMpRule);
+            else if (Step(dry, "разрешить доступ локальной сети%ls к %ls по UDP для сетевой сессии", allowText.empty() ? L"" : L" and multiplayer_allow", gameExe.c_str())) {
                 if (AddMultiplayerRule(gameExe, allowText)) record("fw_mp", "added");
-                else { DeleteFirewallRule(kMpRule); Out("[!] couldn't add the multiplayer firewall rule; a session you host may not be reachable\n"); }
+                else { DeleteFirewallRule(kMpRule); Out("[!] Не удалось добавить сетевое правило; другие игроки могут не видеть вашу сессию.\n"); }
             }
         }
     }
     if (w.eacHosts) {
         if (HostsBlocksEac()) Out("[i] hosts file already blocks %s\n", kEacHost);
-        else if (Step(dry, "add `127.0.0.1 %s` to the hosts file", kEacHost)) {
-            if (!AddHostsLine()) { Out("[!] couldn't edit %ls (error %lu); antivirus may protect it\n", HostsPath().c_str(), GetLastError()); return 5; }
+        else if (Step(dry, "добавить 127.0.0.1 %s в hosts", kEacHost)) {
+            if (!AddHostsLine()) { Out("[!] Не удалось изменить %ls (ошибка %lu). Возможно, файл защищён антивирусом.\n", HostsPath().c_str(), GetLastError()); return 5; }
             record("hosts", "added");
             FlushDns();
         }
     }
     if (w.eacRename) {
         const wstring exe = EacExe(), bak = exe + L".bak";
-        if (!IsFile(exe)) Out("[i] Easy Anti-Cheat is already off or not installed\n");
-        else if (Step(dry, "rename EasyAntiCheat_EOS.exe to .bak")) {
+        if (!IsFile(exe)) Out("[i] EAC уже выключен или не установлен.\n");
+        else if (Step(dry, "переименовать EasyAntiCheat_EOS.exe в .bak")) {
             if (!MoveFileExW(exe.c_str(), bak.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-                Out("[!] couldn't rename %ls (error %lu)\n", exe.c_str(), GetLastError()); return 5;
+                Out("[!] Не удалось переименовать %ls (ошибка %lu).\n", exe.c_str(), GetLastError()); return 5;
             }
             record("eac", "renamed");
         }
@@ -2334,7 +2356,7 @@ static int Helper(const wstring& op, const wstring& bin, DWORD parentPid, const 
     const int taken = TakeMod(g, false);
     const bool hadPc = !PcChangesLeft().empty();
     const int undone = UndoPcChanges(false);
-    if (hadPc && undone == 0) Out("[+] PC changes undone\n");
+    if (hadPc && undone == 0) Out("[+] Изменения на ПК восстановлены.\n");
     return taken ? taken : undone;
 }
 
@@ -2360,12 +2382,12 @@ static HANDLE StartHelper(const wchar_t* op, const GamePaths& g, const wstring& 
         return pi.hProcess;
     }
     if (pcChanges)
-        Out("[i] Windows will ask for administrator rights once: the helper blocks the game's network and\n"
-            "    turns Easy Anti-Cheat off while you play, and undoes both when the game closes.\n"
-            "    Only the helper runs as administrator, not the game.\n");
+        Out("[i] Windows запросит права администратора: помощник блокирует сеть игры и\n"
+            "    выключает EAC на время игры, затем восстанавливает оба изменения.\n"
+            "    С правами администратора работает только помощник.\n");
     else
-        Out("[i] the game folder needs administrator rights for the mod; Windows will ask once.\n"
-            "    Only the copy/remove helper runs as administrator, not the game.\n");
+        Out("[i] Для установки мода в папку игры Windows запросит права администратора.\n"
+            "    Права нужны только помощнику копирования и удаления, не игре.\n");
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_NOCLOSEPROCESS;
@@ -2380,7 +2402,7 @@ static HANDLE StartHelper(const wchar_t* op, const GamePaths& g, const wstring& 
 // Ctrl+C would kill only this window; the helper still cleans up, but say so instead of dying.
 static BOOL WINAPI OnCtrl(DWORD type) {
     if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT) {
-        std::printf("\n[i] Ctrl+C ignored: close the game instead. The mod is removed when it exits.\n");
+        std::printf("\n[i] Ctrl+C пропущено. Закройте игру; после выхода мод будет удалён.\n");
         return TRUE;
     }
     return FALSE;   // window closed / logoff: let it go; the helper removes the mod
@@ -2396,13 +2418,13 @@ static CheckResult SelfChecks(const wstring& here, const Config& cfg, const Game
     CheckResult r;
     // 1. The DLL this launcher would copy in.
     const DllInfo mod = Identify(here + L"\\dinput8.dll");
-    if (!mod.present) Out("Mod DLL:  missing (dinput8.dll next to sc-offline.exe)\n");
+    if (!mod.present) Out("Библиотека мода: отсутствует dinput8.dll рядом со sc-offline.exe.\n");
     else {
-        Out("Mod DLL:  %s\n          sha256 %s\n", mod.what.c_str(), mod.sha.c_str());
+        Out("Библиотека мода: %s\n          SHA-256 %s\n", mod.what.c_str(), mod.sha.c_str());
         if (mod.sha == kPrebuiltSha256 && _wcsicmp(cfg.bootMap.c_str(), L"PU"))
-            Out("[!] the prebuilt DLL only knows boot_map = PU; set that in sc-offline.ini (now %ls)\n", cfg.bootMap.c_str());
+            Out("[!] Эта библиотека поддерживает только boot_map = PU. Измените sc-offline.ini (сейчас %ls).\n", cfg.bootMap.c_str());
         if (!mod.version.empty() && mod.version != SCO_VERSION)
-            Out("[i] this launcher is %s; the DLL is %s\n", SCO_VERSION, mod.version.c_str());
+            Out("[i] Версия лаунчера %s; версия библиотеки %s.\n", SCO_VERSION, mod.version.c_str());
     }
 
     // 2. The game build, against the one recorded after the last play.
@@ -2410,52 +2432,52 @@ static CheckResult SelfChecks(const wstring& here, const Config& cfg, const Game
     std::string last;
     ReadAll(here + L"\\data\\game-build.txt", last);
     while (!last.empty() && (last.back() == '\n' || last.back() == '\r')) last.pop_back();
-    Out("Game:     %s\n", r.gameBuild.empty() ? "(version unknown)" : r.gameBuild.c_str());
+    Out("Игра:     %s\n", r.gameBuild.empty() ? "(версия неизвестна)" : r.gameBuild.c_str());
     if (!last.empty() && !r.gameBuild.empty() && last != r.gameBuild)
-        Out("[!] the game updated since you last played (was %s).\n"
-            "    If the mod misbehaves, check for a newer sc-offline release.\n", last.c_str());
+        Out("[!] Игра обновилась после прошлого запуска (была %s).\n"
+            "    При сбоях проверьте совместимость с новой версией sc-offline.\n", last.c_str());
 
     // 3. What is in the game folder now.
     std::string marker;
     const bool haveMarker = ReadAll(g.marker, marker);
     const DllInfo inGame = Identify(g.dll);
-    if (!inGame.present) Out("Installed: no (Bin64 has no dinput8.dll)\n");
+    if (!inGame.present) Out("Установка: мод не установлен (в Bin64 нет dinput8.dll).\n");
     else if (haveMarker || inGame.ours)
-        Out("Installed: yes, %s%s%s\n", inGame.what.c_str(), haveMarker ? ", since " : "",
+        Out("Установка: мод установлен, %s%s%s\n", inGame.what.c_str(), haveMarker ? ", с " : "",
             haveMarker ? Field(marker, "time").c_str() : "");
-    else Out("Installed: no; Bin64 has another mod's dinput8.dll (it is set aside while you play)\n");
+    else Out("Установка: в Bin64 библиотека другого мода; она сохраняется на время игры.\n");
     if ((haveMarker || inGame.ours) && inGame.present && !GameRunning())
-        Out("[!] the mod is still in the game folder (a crash, or `install`).\n"
-            "    Run `sc-offline.exe uninstall` before going online.\n");
+        Out("[!] Мод остался в папке игры после сбоя или команды install.\n"
+            "    Перед онлайном выполните sc-offline.exe uninstall.\n");
 
     // 4. What sc-offline changed on the PC, if a previous run didn't get to undo it (a crash).
     const std::string pcLeft = PcChangesLeft();
     if (!pcLeft.empty()) {
         r.pcLeftover = true;
-        Out("[!] PC changes from a previous run (%s) are still in place:\n", Field(pcLeft, "time").c_str());
+        Out("[!] Остались изменения на ПК от прошлого запуска (%s):\n", Field(pcLeft, "time").c_str());
         DescribePcChanges(pcLeft);
-        if (!GameRunning()) Out("    Run `sc-offline.exe uninstall` to undo them before going online.\n");
+        if (!GameRunning()) Out("    Для восстановления перед онлайном выполните sc-offline.exe uninstall.\n");
     }
-    if (!OnWine()) Out("Network:  %s%s\n", cfg.firewall ? "blocked for StarCitizen.exe, RSI Launcher.exe and CrashHandler.exe while you play (block_network)"
-                                                         : "NOT blocked (block_network = off)",
-                       cfg.firewall && cfg.multiplayer ? "; your LAN stays reachable for the Multiplayer tab (multiplayer)" : "");
+    if (!OnWine()) Out("Сеть:     %s%s\n", cfg.firewall ? "заблокирована для StarCitizen.exe, RSI Launcher.exe и CrashHandler.exe на время игры"
+                                                         : "НЕ заблокирована (block_network = off)",
+                       cfg.firewall && cfg.multiplayer ? "; локальная сеть доступна для сетевой сессии" : "");
 
     // 5. Easy Anti-Cheat.
     const Eac eac = EacState();
-    Out("EAC:      %s\n", eac == Eac::Active ? "ACTIVE" : eac == Eac::Disabled ? "disabled (EasyAntiCheat_EOS.exe.bak)" : "not installed");
-    if (OnWine()) Out("Hosts:    checked by sc-offline.sh against /etc/hosts\n");
-    else Out("Hosts:    %s\n", HostsBlocksEac() ? "EAC download server blocked" : "EAC download server NOT blocked");
+    Out("EAC:      %s\n", eac == Eac::Active ? "АКТИВЕН" : eac == Eac::Disabled ? "выключен (EasyAntiCheat_EOS.exe.bak)" : "не установлен");
+    if (OnWine()) Out("Hosts:    проверяется sc-offline.sh в /etc/hosts\n");
+    else Out("Hosts:    %s\n", HostsBlocksEac() ? "сервер загрузки EAC заблокирован" : "сервер загрузки EAC НЕ заблокирован");
     const bool autoEac = !OnWine() && cfg.eacRename;
     r.eacActive = eac == Eac::Active;
     if (eac == Eac::Active && autoEac) {
-        Out("[i] Easy Anti-Cheat is on; `play` turns it off while you play and back on afterwards (eac_rename).\n");
+        Out("[i] EAC включён; play выключает его на время игры и восстанавливает после выхода (eac_rename).\n");
     } else if (eac == Eac::Active) {
-        Out("[!] Easy Anti-Cheat is active; the mod can't run with it. In PowerShell as administrator:\n"
+        Out("[!] EAC активен; мод не может с ним работать. В PowerShell с правами администратора:\n"
             "      ren \"C:\\Program Files (x86)\\EasyAntiCheat_EOS\\EasyAntiCheat_EOS.exe\" EasyAntiCheat_EOS.exe.bak\n"
-            "    and block modules-cdn.eac-prod.on.epicgames.com in your hosts file (README, Setup).\n");
+            "    и заблокируйте modules-cdn.eac-prod.on.epicgames.com в hosts (см. инструкцию).\n");
     } else if (!OnWine() && !cfg.eacHosts && !HostsBlocksEac()) {
-        Out("[i] add `127.0.0.1 modules-cdn.eac-prod.on.epicgames.com` to your hosts file so the RSI Launcher\n"
-            "    doesn't download Easy Anti-Cheat again (README, Setup).\n");
+        Out("[i] Добавьте 127.0.0.1 modules-cdn.eac-prod.on.epicgames.com в hosts, чтобы RSI Launcher\n"
+            "    не загрузил EAC снова (см. инструкцию).\n");
     }
     if (OnWine()) {
         wchar_t ov[512];
@@ -2473,7 +2495,7 @@ static CheckResult SelfChecks(const wstring& here, const Config& cfg, const Game
 // and its [y/N] questions are answered by the Yes/No buttons through its stdin.
 
 enum { kIdPlay = 101, kIdStatus, kIdUpdate, kIdInstall, kIdUninstall, kIdSettings, kIdLogs, kIdYes, kIdNo,
-       kIdOutput, kIdLight, kIdLightText, kIdPrompt, kIdDiscord };
+       kIdOutput, kIdLight, kIdLightText, kIdPrompt, kIdDiscord, kIdFlightProfile, kIdSessionReport };
 enum { kMsgOutput = WM_APP + 1, kMsgDone, kTimerLight = 1 };
 
 struct Gui {
@@ -2489,6 +2511,8 @@ struct Gui {
     wstring here;
 };
 static Gui g_gui;
+static void AppendOutput(const std::wstring& w);
+#include "exploration_launcher.h"
 
 // What the light shows. Uses only cheap facts (no drive search): the game folder from
 // sc-offline.ini or the one remembered from the last run.
@@ -2503,25 +2527,25 @@ static void RefreshLight() {
     if (!bin.empty()) {
         const GamePaths p(bin);
         const DllInfo d = Identify(p.dll);
-        if (IsFile(p.marker) || (d.present && d.ours)) left.push_back(L"the mod is still in Bin64");
+        if (IsFile(p.marker) || (d.present && d.ours)) left.push_back(L"мод остался в Bin64");
     }
     const std::string pc = PcChangesLeft();
     if (!pc.empty()) {
-        for (const FwRule& r : kFwRules) if (Field(pc, r.key) == "added") left.push_back(std::wstring(L"firewall rule \"") + r.name + L"\"");
-        if (Field(pc, "hosts") == "added") left.push_back(L"the EAC line in the hosts file");
-        if (Field(pc, "eac") == "renamed") left.push_back(L"EasyAntiCheat_EOS.exe renamed to .bak");
+        for (const FwRule& r : kFwRules) if (Field(pc, r.key) == "added") left.push_back(std::wstring(L"правило брандмауэра «") + r.name + L"\"");
+        if (Field(pc, "hosts") == "added") left.push_back(L"строка EAC в файле hosts");
+        if (Field(pc, "eac") == "renamed") left.push_back(L"EasyAntiCheat_EOS.exe переименован в .bak");
     }
     g.hasLeftovers = !left.empty();
     const bool gameUp = GameRunning();
     if (gameUp) {
-        g.state = 2; text = L"NOT safe to go online: Star Citizen is running. When it closes, sc-offline takes the mod out and undoes its PC changes.";
+        g.state = 2; text = L"Возврат в онлайн пока недоступен: Star Citizen запущен. После выхода мод удалит свои файлы и восстановит изменения на ПК.";
     } else if (!left.empty()) {
-        g.state = 2; text = L"NOT safe to go online yet. Click Uninstall to undo: ";
+        g.state = 2; text = L"Перед возвратом в онлайн нажмите «Удалить мод», чтобы восстановить: ";
         for (size_t i = 0; i < left.size(); ++i) text += (i ? L"; " : L"") + left[i];
     } else if (bin.empty()) {
-        g.state = 0; text = L"Game folder not known yet. Click Status or Play to find it. No PC changes are left over.";
+        g.state = 0; text = L"Папка игры пока неизвестна. Нажмите «Проверка» или «Играть» для поиска. Остаточных изменений на ПК нет.";
     } else {
-        g.state = 1; text = L"Safe to go online: the mod is out of the game folder and no PC changes are left.";
+        g.state = 1; text = L"Мод удалён из папки игры; изменений на ПК не осталось. Можно вернуться в онлайн.";
     }
     SetWindowTextW(g.lightText, text.c_str());
     InvalidateRect(g.light, nullptr, TRUE);
@@ -2600,7 +2624,7 @@ static void RunCommand(const wchar_t* cmd) {
     const BOOL ok = CreateProcessW(self, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, g.here.c_str(), &si, &pi);
     SetEnvironmentVariableW(L"SC_OFFLINE_GUI", nullptr);
     CloseHandle(outW); CloseHandle(inR);
-    if (!ok) { CloseHandle(outR); CloseHandle(inW); AppendOutput(L"[!] couldn't start sc-offline.exe " + wstring(cmd) + L"\n"); return; }
+    if (!ok) { CloseHandle(outR); CloseHandle(inW); AppendOutput(L"[!] Не удалось запустить sc-offline.exe " + wstring(cmd) + L"\n"); return; }
     CloseHandle(pi.hThread);
     g.child = pi.hProcess; g.childIn = inW; g.running = cmd; g.tail.clear();
     SetWindowTextW(g.out, L"");
@@ -2626,16 +2650,18 @@ static void Layout(HWND wnd) {
     MoveWindow(g.light, m, m, 18, 18, TRUE);
     MoveWindow(g.lightText, m + 28, m - 2, W - 2 * m - 28 - 190, 40, TRUE);   // 190: the watermark
     int x = m; const int y = m + 46;
-    const int widths[] = { 90, 80, 80, 80, 90 };
+    const int widths[] = { 90, 100, 100, 110, 120 };
     for (int i = 0; i < 5; ++i) { MoveWindow(g.buttons[i], x, y, widths[i], bh, TRUE); x += widths[i] + 6; }
     MoveWindow(GetDlgItem(wnd, kIdDiscord), x + 12, y + 7, 170, 20, TRUE);
     MoveWindow(GetDlgItem(wnd, kIdLogs), W - m - 100, y, 100, bh, TRUE);
     MoveWindow(GetDlgItem(wnd, kIdSettings), W - m - 100 - 6 - 110, y, 110, bh, TRUE);
+    MoveWindow(GetDlgItem(wnd,kIdFlightProfile),m,y+bh+6,220,bh,TRUE);
+    MoveWindow(GetDlgItem(wnd,kIdSessionReport),m+230,y+bh+6,220,bh,TRUE);
     const int qy = H - m - bh;
     MoveWindow(g.prompt, m, qy + 7, W - 2 * m - 190, 24, TRUE);
     MoveWindow(g.yes, W - m - 180, qy, 85, bh, TRUE);
     MoveWindow(g.no, W - m - 90, qy, 90, bh, TRUE);
-    MoveWindow(g.out, m, y + bh + 10, W - 2 * m, qy - (y + bh + 10) - 8, TRUE);
+    MoveWindow(g.out, m, y + 2 * bh + 16, W - 2 * m, qy - (y + 2 * bh + 16) - 8, TRUE);
 }
 
 static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -2650,15 +2676,17 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         };
         g.light = mk(L"STATIC", L"", SS_NOTIFY, kIdLight);
         g.lightText = mk(L"STATIC", L"", 0, kIdLightText);
-        const wchar_t* names[] = { L"Play", L"Status", L"Update", L"Install", L"Uninstall" };
+        const wchar_t* names[] = { L"Играть", L"Проверка", L"Обновить", L"Установить", L"Удалить мод" };
         for (int i = 0; i < 5; ++i) g.buttons[i] = mk(L"BUTTON", names[i], BS_PUSHBUTTON | WS_TABSTOP, kIdPlay + i);
         SendMessageW(g.buttons[0], BM_SETSTYLE, BS_DEFPUSHBUTTON, TRUE);
-        mk(L"BUTTON", L"Open settings", BS_PUSHBUTTON | WS_TABSTOP, kIdSettings);
-        mk(L"BUTTON", L"Open logs", BS_PUSHBUTTON | WS_TABSTOP, kIdLogs);
+        mk(L"BUTTON", L"Настройки", BS_PUSHBUTTON | WS_TABSTOP, kIdSettings);
+        mk(L"BUTTON", L"Журналы", BS_PUSHBUTTON | WS_TABSTOP, kIdLogs);
+        mk(L"BUTTON", L"Профиль свободного полёта", BS_PUSHBUTTON | WS_TABSTOP, kIdFlightProfile);
+        mk(L"BUTTON", L"Отчёт последнего запуска", BS_PUSHBUTTON | WS_TABSTOP, kIdSessionReport);
         {   // Discord status toggle: writes discord_presence to sc-offline.ini; the next Play uses it.
             Config cfg;
             FILE* saved = g_log; g_log = nullptr; ReadConfig(g.here + L"\\sc-offline.ini", cfg); g_log = saved;
-            HWND cb = mk(L"BUTTON", L"Show on Discord", BS_AUTOCHECKBOX | WS_TABSTOP, kIdDiscord);
+            HWND cb = mk(L"BUTTON", L"Статус в Discord", BS_AUTOCHECKBOX | WS_TABSTOP, kIdDiscord);
             SendMessageW(cb, BM_SETCHECK, cfg.discordPresence ? BST_CHECKED : BST_UNCHECKED, 0);
         }
         g.out = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
@@ -2666,16 +2694,16 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         SendMessageW(g.out, WM_SETFONT, (WPARAM)g.mono, TRUE);
         SendMessageW(g.out, EM_SETLIMITTEXT, 0, 0);
         g.prompt = mk(L"STATIC", L"", 0, kIdPrompt);
-        g.yes = mk(L"BUTTON", L"Yes", BS_PUSHBUTTON | WS_TABSTOP, kIdYes);
-        g.no = mk(L"BUTTON", L"No", BS_PUSHBUTTON | WS_TABSTOP, kIdNo);
+        g.yes = mk(L"BUTTON", L"Да", BS_PUSHBUTTON | WS_TABSTOP, kIdYes);
+        g.no = mk(L"BUTTON", L"Нет", BS_PUSHBUTTON | WS_TABSTOP, kIdNo);
         ShowWindow(g.prompt, SW_HIDE); ShowWindow(g.yes, SW_HIDE); ShowWindow(g.no, SW_HIDE);
-        SetWindowTextW(g.out, (L"sc-offline " + Wide(SCO_VERSION) + L" - Star Citizen offline mod\r\n\r\n"
-            L"Play       add the mod, start the game, take the mod out when it closes\r\n"
-            L"Status     check the setup; changes nothing\r\n"
-            L"Update     check GitHub for a newer sc-offline\r\n"
-            L"Install    add the mod and leave it (Uninstall before going online)\r\n"
-            L"Uninstall  take the mod out and undo the PC changes\r\n\r\n"
-            L"The light above tells you whether it is safe to go back online.\r\n").c_str());
+        SetWindowTextW(g.out, (L"sc-offline " + Wide(SCO_VERSION) + L" — локальный мод Star Citizen\r\n\r\n"
+            L"Играть       установить мод, запустить игру и убрать мод после выхода\r\n"
+            L"Проверка     проверить состояние установки\r\n"
+            L"Обновить     проверить оригинальную версию на GitHub\r\n"
+            L"Установить   оставить мод в игре (удалить перед сетевой игрой)\r\n"
+            L"Удалить мод  убрать мод и восстановить изменения на ПК\r\n\r\n"
+            L"Индикатор сверху показывает состояние мода и возможность возврата в онлайн.\r\n").c_str());
         SetTimer(wnd, kTimerLight, 1500, nullptr);
         RefreshLight();
         return 0;
@@ -2695,7 +2723,7 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         EndPaint(wnd, &ps);
         return 0;
     }
-    case WM_GETMINMAXINFO: ((MINMAXINFO*)lp)->ptMinTrackSize = { 900, 460 }; return 0;
+    case WM_GETMINMAXINFO: ((MINMAXINFO*)lp)->ptMinTrackSize = { 1140, 460 }; return 0;
     // Refresh during a command too (issue #22): `play` runs for the whole session, and the light must
     // turn as soon as the mod is copied in and the game starts, not only when play returns.
     case WM_TIMER: RefreshLight(); return 0;
@@ -2708,6 +2736,8 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case kIdFlightProfile: if(g.running.empty() && !GameRunning()) ShowFlightProfile(wnd); else AppendOutput(L"\nЗакройте игру перед изменением профиля.\n"); return 0;
+        case kIdSessionReport: ShowSessionReport(); return 0;
         case kIdPlay: RunCommand(L"play"); return 0;
         case kIdStatus: RunCommand(L"status"); return 0;
         case kIdUpdate: RunCommand(L"update"); return 0;
@@ -2719,9 +2749,9 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         case kIdDiscord: {
             const bool on = SendMessageW(GetDlgItem(wnd, kIdDiscord), BM_GETCHECK, 0, 0) == BST_CHECKED;
             if (SetIniValue(g.here + L"\\sc-offline.ini", "discord_presence", on ? "on" : "off"))
-                AppendOutput(on ? L"\nDiscord status on: your profile shows \"Playing sc-offline\" from the next Play.\n"
-                                : L"\nDiscord status off: from the next Play, nothing is shown on Discord.\n");
-            else AppendOutput(L"\n[!] couldn't write sc-offline.ini; set discord_presence there by hand.\n");
+                AppendOutput(on ? L"\nСтатус Discord включён. Он появится после следующего запуска игры.\n"
+                                : L"\nСтатус Discord выключен со следующего запуска игры.\n");
+            else AppendOutput(L"\n[!] Не удалось записать sc-offline.ini. Измените discord_presence вручную.\n");
             return 0;
         }
         case kIdLogs: { const wstring d = g.here + L"\\data"; CreateDirectoryW(d.c_str(), nullptr);
@@ -2741,14 +2771,14 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(wnd);
             return 0;
         }
-        AppendOutput(code == 0 ? L"\n[done]\n" : L"\n[finished with exit code " + std::to_wstring(code) + L"; see above]\n");
+        AppendOutput(code == 0 ? L"\n[готово]\n" : L"\n[завершено с кодом " + std::to_wstring(code) + L"; подробности выше]\n");
         RefreshLight();
         return 0;
     }
     case WM_CLOSE:
         if (!g.running.empty() &&
-            MessageBoxW(wnd, L"A command is still running. If you close this window, sc-offline still takes the mod out and undoes "
-                             L"its PC changes when the game closes, but any question it asks is answered No.\n\nClose anyway?",
+            MessageBoxW(wnd, L"Команда ещё выполняется. После закрытия этого окна мод всё равно удалится и восстановит "
+                             L"изменения на ПК после выхода из игры, но на все вопросы будет ответ «Нет».\n\nЗакрыть окно?",
                         L"sc-offline", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
             return 0;
         DestroyWindow(wnd);
@@ -2771,7 +2801,7 @@ static int RunGui() {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassW(&wc);
-    const wstring title = L"sc-offline " + Wide(SCO_VERSION) + L" - Star Citizen offline mod";
+    const wstring title = L"sc-offline " + Wide(SCO_VERSION) + L" — локальный мод Star Citizen";
     HWND wnd = CreateWindowExW(0, L"sc-offline", title.c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1160, 640,
                                nullptr, nullptr, wc.hInstance, nullptr);
     if (!wnd) return kExitError;
@@ -2785,24 +2815,27 @@ static int RunGui() {
 }
 
 static const char* kUsage =
-    "usage: sc-offline.exe [command] [--game <folder>] [--dry-run] [--skip-eac-check]\n"
+    "Использование: sc-offline.exe [команда] [--game <папка>] [--dry-run] [--skip-eac-check]\n"
     "\n"
-    "  play       (default) copy the mod in, start the game, take the mod out when it closes\n"
-    "  install    copy the mod in and leave it there; run `uninstall` before going online\n"
-    "  uninstall  take the mod out and restore anything it replaced\n"
-    "  status     check the setup and report; changes nothing\n"
-    "  update     check GitHub for a newer sc-offline and offer to install it (saves and ini kept)\n"
-    "  help       show this\n"
+    "  play       установить мод, запустить игру, убрать мод после выхода (по умолчанию)\n"
+    "  install    установить и оставить мод; перед онлайном выполните uninstall\n"
+    "  uninstall  убрать мод и восстановить заменённые файлы\n"
+    "  status     проверить установку без изменений\n"
+    "  update     проверить оригинальную версию на GitHub (сохранения и ini остаются)\n"
+    "  help       показать эту справку\n"
     "\n"
-    "  --game <folder>   your StarCitizen, LIVE or Bin64 folder (else sc-offline.ini, else searched)\n"
-    "  --dry-run         print every step, change nothing, start nothing\n"
-    "  --skip-eac-check  don't stop when Easy Anti-Cheat looks active\n"
-    "  --console         double-clicked: run `play` in this console instead of opening the window\n"
-    "  --window          open the window (from a terminal, or under Wine/Proton)\n"
+    "  --game <папка>   папка StarCitizen, LIVE или Bin64 (иначе ini или поиск)\n"
+    "  --dry-run         показать план действий без изменений и запуска\n"
+    "  --skip-eac-check  не останавливать запуск при обнаружении активного EAC\n"
+    "  --console         запускать play в консоли при двойном щелчке\n"
+    "  --window          открыть окно из терминала или Wine/Proton\n"
     "\n"
-    "exit codes: 0 ok, 1 error, 2 Easy Anti-Cheat active, 3 the game is running\n";
+    "Коды выхода: 0 — успешно, 1 — ошибка, 2 — активен EAC, 3 — игра запущена\n";
 
 int wmain(int argc, wchar_t** argv) {
+    std::setlocale(LC_CTYPE, ".UTF-8");
+    SetConsoleOutputCP(CP_UTF8);
+    if (argc == 3 && !_wcsicmp(argv[1], L"--self-test-exploration-report")) return SelfTestExplorationReport(argv[2]);
     if (argc == 3 && !_wcsicmp(argv[1], L"--self-test")) return SelfTest(Narrow(argv[2]));
 #ifdef SCO_UPDATE_TEST
     if (argc == 5 && !_wcsicmp(argv[1], L"--apply-zip")) return ApplyZipForTest(argv[2], argv[3], argv[4]);
@@ -2825,7 +2858,7 @@ int wmain(int argc, wchar_t** argv) {
     for (int i = 1; i < argc; ++i) {
         const wchar_t* a = argv[i];
         if (!_wcsicmp(a, L"--game")) {
-            if (i + 1 >= argc) return Fail("--game needs a folder: sc-offline.exe --game \"D:\\Games\\StarCitizen\"");
+            if (i + 1 >= argc) return Fail("Укажите папку: sc-offline.exe --game \"D:\\Games\\StarCitizen\"");
             gameArg = argv[++i];
         } else if (!_wcsicmp(a, L"--dry-run")) dry = true;
         else if (!_wcsicmp(a, L"--console")) {}
@@ -2837,11 +2870,11 @@ int wmain(int argc, wchar_t** argv) {
             command = L"help"; sawCommand = true;
         } else {
             std::printf("%s", kUsage);
-            return Fail("unknown argument '%ls'", a);
+            return Fail("Неизвестный аргумент «%ls»", a);
         }
     }
     for (wchar_t& c : command) c = towlower(c);
-    if (command == L"help") { std::printf("sc-offline launcher %s (%s)\n\n%s", SCO_VERSION, SCO_BASED_ON, kUsage); return kExitOk; }
+    if (command == L"help") { std::printf("Лаунчер sc-offline %s (%s)\n\n%s", SCO_VERSION, SCO_BASED_ON, kUsage); return kExitOk; }
 
     const wstring here = ExeDir();
     const wstring data = here + L"\\data";
@@ -2849,14 +2882,14 @@ int wmain(int argc, wchar_t** argv) {
     std::string header = "sc-offline.exe";
     for (int i = 1; i < argc; ++i) header += " " + Narrow(argv[i]);
     OpenLog(data, false, header.c_str());
-    Out("sc-offline launcher %s%s\n\n", SCO_VERSION, dry ? " - dry run, nothing is changed" : "");
+    Out("Лаунчер sc-offline %s%s\n\n", SCO_VERSION, dry ? " — пробный прогон без изменений" : "");
 
     if (!CanWriteTo(data))
-        Out("[!] this folder (%ls) can't be written without administrator rights, so the mod can't save\n"
-            "    your wallet or places. Move the sc-offline folder out of Program Files, e.g. to your Desktop.\n", here.c_str());
+        Out("[!] Папка %ls требует прав администратора. Мод не сможет сохранить\n"
+            "    баланс и места. Переместите папку мода из Program Files, например на рабочий стол.\n", here.c_str());
     if (!dry) SettlePreviousUpdate(here);
     Config cfg;
-    if (!ReadConfig(here + L"\\sc-offline.ini", cfg)) Out("[i] no sc-offline.ini next to this exe; using defaults\n");
+    if (!ReadConfig(here + L"\\sc-offline.ini", cfg)) Out("[i] Рядом с программой нет sc-offline.ini; используются настройки по умолчанию.\n");
 
     // 0. Updates (issue #14). Never blocks play: no network, a timeout or any odd reply is just skipped.
     if (command == L"update" || (cfg.checkUpdates && !dry && (command == L"play" || command == L"status"))) {
@@ -2864,22 +2897,22 @@ int wmain(int argc, wchar_t** argv) {
         std::string why;
         const UpdateInfo u = CheckLatest(explicitUpdate ? 15000 : 3000, cfg.prereleases, &why);
         if (u.tag.empty()) {
-            if (explicitUpdate) { Out("Update:   %s\n", why.c_str()); return why.rfind("up to date", 0) == 0 ? kExitOk : kExitError; }
+            if (explicitUpdate) { Out("Update:   %s\n", why.c_str()); return why.rfind("установлена последняя версия", 0) == 0 ? kExitOk : kExitError; }
         } else {
-            Out("Update:   sc-offline %s is available (you have %s)\n", u.tag.c_str(), SCO_VERSION);
-            if (command == L"status") Out("          run `sc-offline.exe update` to install it\n");
-            else if (dry) Out("[dry-run] would download %s, check its SHA-256 and replace the program files\n", u.zipName.c_str());
-            else if (GameRunning()) Out("[!] close the game before updating\n");
-            else if (!OwnsConsoleInput()) Out("          (not asking: no console to answer in)\n");
-            else if (AskYes("Update now? Your saves and sc-offline.ini are kept.")) {
+            Out("Обновление: доступна оригинальная версия sc-offline %s (у вас %s).\n", u.tag.c_str(), SCO_VERSION);
+            if (command == L"status") Out("          Для установки выполните sc-offline.exe update.\n");
+            else if (dry) Out("[пробный прогон] Загрузить %s, проверить SHA-256 и заменить файлы программы.\n", u.zipName.c_str());
+            else if (GameRunning()) Out("[!] Перед обновлением закройте игру.\n");
+            else if (!OwnsConsoleInput()) Out("          Вопрос пропущен: нет консоли для ответа.\n");
+            else if (AskYes("Обновить до оригинальной версии? Сохранения и ini останутся, русская сборка будет заменена.")) {
                 if (ApplyUpdate(here, u)) {
-                    if (GuiChild()) { Out("[i] restarting sc-offline with the new version\n"); return kExitRestart; }
-                    Out("[i] starting the new version\n\n");
+                    if (GuiChild()) { Out("[i] Перезапуск sc-offline с новой версией.\n"); return kExitRestart; }
+                    Out("[i] Запуск новой версии.\n\n");
                     if (g_log) { std::fclose(g_log); g_log = nullptr; }
                     Relaunch(here);
                 }
-                if (explicitUpdate) return Fail("update failed; your current version is unchanged");
-            } else Out("[i] not updating\n");
+                if (explicitUpdate) return Fail("Обновление не удалось; текущая версия сохранена.");
+            } else Out("[i] Обновление пропущено.\n");
         }
         if (explicitUpdate) return kExitOk;
         Out("\n");
@@ -2889,35 +2922,35 @@ int wmain(int argc, wchar_t** argv) {
     wstring bin;
     if (!gameArg.empty()) {
         bin = ToBin64(gameArg, cfg.channel);
-        if (bin.empty()) return Fail("no %ls under --game %ls (channel %ls)", kGameExe, gameArg.c_str(), cfg.channel.c_str());
+        if (bin.empty()) return Fail("%ls не найден в --game %ls (канал %ls).", kGameExe, gameArg.c_str(), cfg.channel.c_str());
     } else if (!cfg.game.empty()) {
         bin = ToBin64(cfg.game, cfg.channel);
-        if (bin.empty()) return Fail("no %ls under game = %ls in sc-offline.ini (channel %ls)", kGameExe, cfg.game.c_str(), cfg.channel.c_str());
+        if (bin.empty()) return Fail("%ls не найден в game = %ls из sc-offline.ini (канал %ls).", kGameExe, cfg.game.c_str(), cfg.channel.c_str());
     } else {
         const std::vector<Found> found = DetectBin64(here, cfg.channel);
         if (!found.empty()) {
             bin = found.front().bin;
-            Out("[i] found the game %s\n", found.front().how);
+            Out("[i] Игра найдена %s.\n", found.front().how);
             for (size_t i = 1; i < found.size(); ++i)
-                Out("[i] also found %ls (set game = in sc-offline.ini to use it)\n", found[i].bin.c_str());
+                Out("[i] Также найден %ls. Для выбора укажите game = в sc-offline.ini.\n", found[i].bin.c_str());
         } else if (OwnsConsole()) {
-            Out("[i] couldn't find Star Citizen (%ls) by itself. Pick your StarCitizen folder in the window that opens.\n",
+            Out("[i] Star Citizen (%ls) не найден автоматически. Выберите папку в открывшемся окне.\n",
                 cfg.channel.c_str());
             const wstring picked = PickFolder();
             bin = picked.empty() ? L"" : ToBin64(picked, cfg.channel);
             if (bin.empty())
-                return Fail("no %ls under %ls (channel %ls). Open sc-offline.ini and set\n"
-                            "    game = <your StarCitizen folder>", kGameExe,
+                return Fail("%ls не найден в %ls (канал %ls). Откройте sc-offline.ini и укажите\n"
+                            "    game = <папка StarCitizen>", kGameExe,
                             picked.empty() ? L"(nothing picked)" : picked.c_str(), cfg.channel.c_str());
         } else {
-            return Fail("couldn't find Star Citizen (%ls). Open sc-offline.ini and set\n"
-                        "    game = <your StarCitizen folder>\n"
-                        "or pass --game <folder>", cfg.channel.c_str());
+            return Fail("Не удалось найти Star Citizen (%ls). Откройте sc-offline.ini и укажите\n"
+                        "    game = <папка StarCitizen>\n"
+                        "или передайте --game <папка>", cfg.channel.c_str());
         }
         // Remember it, so the next run skips the search. game = and --game always win over this.
         if (!dry) WriteAll(RememberedPathFile(here), Narrow(bin) + "\n");
     }
-    Out("Folder:   %ls\n", bin.c_str());
+    Out("Папка:    %ls\n", bin.c_str());
     const GamePaths g(bin);
 
     PcWanted pc;
@@ -2931,30 +2964,37 @@ int wmain(int argc, wchar_t** argv) {
 
     const bool running = GameRunning();
     if (command == L"uninstall") {
-        if (running) return FailCode(kExitRunning, "%ls is running. Close it first.", kGameExe);
+        if (running) return FailCode(kExitRunning, "%ls запущен. Сначала закройте его.", kGameExe);
         if (dry) return (TakeMod(g, true) | UndoPcChanges(true)) ? kExitError : kExitOk;
     } else {
         if (!IsFile(here + L"\\dinput8.dll"))
-            return Fail("dinput8.dll is missing next to sc-offline.exe.\n    Extract the whole zip into one folder and run this from there.");
-        if (running) return FailCode(kExitRunning, "%ls is already running. Close it first.", kGameExe);
+            return Fail("Рядом со sc-offline.exe нет dinput8.dll.\n    Распакуйте весь архив в одну папку и запускайте оттуда.");
+        if (running) return FailCode(kExitRunning, "%ls уже запущен. Сначала закройте его.", kGameExe);
         if (checks.pcLeftover && !dry && command == L"play") {
-            if (AskYes("Undo them now and stop, instead of playing?")) { Out("[i] undoing them (same as `sc-offline.exe uninstall`)\n"); command = L"uninstall"; }
-            else Out("[i] playing; they are undone together with this session's changes when the game closes.\n");
+            if (AskYes("Восстановить изменения и завершить запуск?")) { Out("[i] Восстановление изменений (как sc-offline.exe uninstall).\n"); command = L"uninstall"; }
+            else Out("[i] Запуск игры. Изменения будут восстановлены после выхода.\n");
         }
         const bool playHandlesEac = command == L"play" && cfg.eacRename && !OnWine();
         if (checks.eacActive && !skipEac && !playHandlesEac)
-            return FailCode(kExitEac, "stopped: Easy Anti-Cheat is active (see above). --skip-eac-check overrides this.");
+            return FailCode(kExitEac, "Остановлено: EAC активен (см. выше). --skip-eac-check пропускает эту проверку.");
     }
 
     // 3. What the mod reads (the SC_OFFLINE_* variables, see docs/data-files.md).
     const bool play = command == L"play";
     if (play) {
+        SetVar(L"SC_OFFLINE_RESUME", cfg.resume ? L"on" : L"off");
+        SetVar(L"SC_OFFLINE_AUTOSAVE", cfg.autosave ? L"on" : L"off");
         SetVar(L"SC_OFFLINE_BOOT_MAP", cfg.bootMap);
         SetVar(L"SC_OFFLINE_MOD_LOG", data + L"\\mod.log");
         SetVar(L"SC_OFFLINE_SPAWN_FILE", data + L"\\spawn.txt");
         SetVar(L"SC_OFFLINE_SHIPS_FILE", data + L"\\ships.txt");
         SetVar(L"SC_OFFLINE_START", cfg.start);
         SetVar(L"SC_OFFLINE_START_SHIP", cfg.startShip);
+        SetVar(L"SC_OFFLINE_START_ENTITY", cfg.startEntity);
+        SetVar(L"SC_OFFLINE_START_PLACE_NAME", cfg.startPlace);
+        SetVar(L"SC_OFFLINE_START_WORLD", cfg.startWorld);
+        SetVar(L"SC_OFFLINE_START_ALT", std::to_wstring(cfg.startAlt));
+        SetVar(L"SC_OFFLINE_START_NATIVE", cfg.startNative ? L"on" : L"off");
         SetVar(L"SC_OFFLINE_PLUGINS", cfg.plugins ? L"on" : L"off");
         SetVar(L"SC_OFFLINE_MULTIPLAYER", cfg.multiplayer ? L"on" : L"off");
         SetVar(L"SC_OFFLINE_MULTIPLAYER_ALLOW", cfg.multiplayerAllow);
@@ -2963,8 +3003,10 @@ int wmain(int argc, wchar_t** argv) {
         SetVar(L"SC_USER", g.userDir);
         if (dry)
             Out("[dry-run] would set SC_OFFLINE_BOOT_MAP=%ls SC_OFFLINE_START_SHIP=%ls SC_OFFLINE_START=%ls SC_OFFLINE_PLUGINS=%ls\n"
+                "          SC_OFFLINE_START_ENTITY=%ls SC_OFFLINE_START_WORLD=%ls SC_OFFLINE_START_ALT=%d\n"
                 "          SC_OFFLINE_ASOP=%ls; SC_OFFLINE_MOD_LOG, _SPAWN_FILE, _SHIPS_FILE under %ls; SC_USER=%ls\n",
                 cfg.bootMap.c_str(), cfg.startShip.c_str(), cfg.start.c_str(), cfg.plugins ? L"on" : L"off",
+                cfg.startEntity.c_str(), cfg.startWorld.c_str(), cfg.startAlt,
                 cfg.asop ? L"on" : L"off", data.c_str(), g.userDir.c_str());
     }
 
@@ -2975,24 +3017,24 @@ int wmain(int argc, wchar_t** argv) {
         if (PutMod(here, g, play ? "play" : "install", true)) return kExitError;
         if (play) {
             Out("[dry-run] would start %ls\\%ls\n", bin.c_str(), kGameExe);
-            Out("[dry-run] after the game closes: take the mod out, put back what was set aside, undo the PC changes\n");
-            if (cfg.cleanLogs) Out("[dry-run] then list this session's Game.log, logbackups and crash files and ask (twice) before deleting them\n");
+            Out("[пробный прогон] После выхода: убрать мод, восстановить файлы и изменения на ПК.\n");
+            if (cfg.cleanLogs) Out("[пробный прогон] Показать журналы сессии и дважды спросить перед удалением.\n");
         }
         return kExitOk;
     }
     const wstring eventName = L"Local\\sc-offline-ready-" + std::to_wstring(GetCurrentProcessId());
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, eventName.c_str());
     HANDLE helper = ready ? StartHelper(command.c_str(), g, eventName, pc) : nullptr;
-    if (!helper) return Fail("couldn't start the mod helper (error %lu); administrator rights refused?", GetLastError());
+    if (!helper) return Fail("Не удалось запустить помощник (ошибка %lu). Возможно, отказано в правах администратора.", GetLastError());
 
     if (!play) {   // install / uninstall: the helper does the whole job
         WaitForSingleObject(helper, INFINITE);
         DWORD code = 1; GetExitCodeProcess(helper, &code);
         CloseHandle(helper); CloseHandle(ready);
-        if (code) return Fail("the helper failed (exit %lu); see data\\launcher.log", code);
+        if (code) return Fail("Помощник завершился с кодом %lu. См. data\\launcher.log.", code);
         if (command == L"install")
-            Out("Mod:      installed. Start the game your usual way; run `sc-offline.exe uninstall` before going online.\n");
-        else Out("Mod:      removed.\n");
+            Out("Мод установлен. Перед возвратом в онлайн выполните sc-offline.exe uninstall.\n");
+        else Out("Мод: удалён.\n");
         return kExitOk;
     }
 
@@ -3001,13 +3043,13 @@ int wmain(int argc, wchar_t** argv) {
     // signals (copied) or exits (copy failed; it undid nothing because nothing was left half-done).
     if (WaitForMultipleObjects(2, waitOn, FALSE, INFINITE) != WAIT_OBJECT_0) {
         DWORD code = 0; GetExitCodeProcess(helper, &code);
-        return Fail("couldn't copy the mod into %ls (helper exit %lu); see data\\launcher.log", bin.c_str(), code);
+        return Fail("Не удалось скопировать мод в %ls (код %lu). См. data\\launcher.log.", bin.c_str(), code);
     }
     CloseHandle(ready);
-    Out("Mod:      copied into Bin64\n");
+    Out("Мод: скопирован в Bin64.\n");
     if (NeedsPcChanges(pc))
-        Out("PC:       %s%s%s(undone when the game closes)\n", pc.firewall ? "game, RSI Launcher and CrashHandler network blocked, " : "",
-            pc.eacHosts ? "EAC hosts line, " : "", pc.eacRename ? "EAC renamed " : "");
+        Out("ПК:       %s%s%s(восстанавливается после выхода)\n", pc.firewall ? "сеть игры, RSI Launcher и CrashHandler заблокирована; " : "",
+            pc.eacHosts ? "строка EAC в hosts; " : "", pc.eacRename ? "EAC переименован " : "");
     SetConsoleCtrlHandler(OnCtrl, TRUE);
 
     // 5. Play. The game runs with this window's rights, never the helper's.
@@ -3020,23 +3062,25 @@ int wmain(int argc, wchar_t** argv) {
     FILETIME startFt; GetSystemTimeAsFileTime(&startFt);
     const ULONGLONG sessionStart = FileTimeU64(startFt) - 2ull * 10000000ull;   // 2 s of clock slack
     if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, bin.c_str(), &si, &pi)) {
-        Out("[!] couldn't start %ls (error %lu)\n", exe.c_str(), GetLastError());
+        Out("[!] Не удалось запустить %ls (ошибка %lu).\n", exe.c_str(), GetLastError());
         rc = kExitError;
     } else {
         if (!checks.gameBuild.empty()) WriteAll(data + L"\\game-build.txt", checks.gameBuild + "\n");
-        Out("\nPlaying. When the game closes, the mod is removed from Bin64.\n");
+        Out("\nИгра запущена. После выхода мод будет удалён из Bin64.\n");
         Presence presence;
         if (cfg.discordPresence) StartPresence(presence, pi.dwProcessId);
         WaitForSingleObject(pi.hProcess, INFINITE);
+        DWORD gameExit=0; GetExitCodeProcess(pi.hProcess,&gameExit);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
         while (GameRunning()) Sleep(2000);   // the game can hand over to a second StarCitizen.exe
         StopPresence(presence);
+        WriteSessionReport(here,ParentDir(bin),checks.gameBuild,gameExit,sessionStart);
         if (cfg.crashReports && OwnsConsoleInput()) OfferCrashReport(here, ParentDir(bin), sessionStart, checks.gameBuild);
         if (cfg.cleanLogs && OwnsConsoleInput()) OfferToCleanLogs(ParentDir(bin), sessionStart);
-        else if (cfg.cleanLogs) Out("Logs:     not asking (no console to answer in); run from a window to be asked\n");
+        else if (cfg.cleanLogs) Out("Журналы: вопрос пропущен, нет консоли. Для ответа запустите программу в окне.\n");
     }
     CloseHandle(helper);
-    Out("Mod:      the helper removes it from Bin64 and undoes the PC changes as this window closes.\n");
+    Out("Мод: помощник уберёт его из Bin64 и восстановит изменения на ПК после закрытия окна.\n");
     if (rc) PauseIfOwnConsole();
     return rc;
 }

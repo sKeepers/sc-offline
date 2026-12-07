@@ -585,7 +585,7 @@ void OnNetPeer(const char*, const void* data, void*) {
 void UpdateStateText() {
     switch (sco::net::GetState()) {
         case sco::net::State::Idle: strcpy_s(g_stateText, "Not in a session"); break;
-        case sco::net::State::Joining: strcpy_s(g_stateText, "Joining..."); break;
+        case sco::net::State::Joining: strcpy_s(g_stateText, "Подключение…"); break;
         case sco::net::State::Joined:
             snprintf(g_stateText, sizeof(g_stateText), "Joined as player %llu", static_cast<unsigned long long>(g_net->self_peer()));
             break;
@@ -733,7 +733,7 @@ sco_result MpLoad(const sco_api* api, sco_plugin* self) {
         g_self = nullptr;
         return r;
     }
-    RegisterBuiltinTab(api, self, "multiplayer.session", "Multiplayer", kTabMultiplayer, DrawMultiplayerTab);
+    RegisterBuiltinTab(api, self, "multiplayer.session", "Сетевая сессия", kTabMultiplayer, DrawMultiplayerTab);
     return SCO_OK;
 }
 

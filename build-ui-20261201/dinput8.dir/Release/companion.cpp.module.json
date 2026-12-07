@@ -1,0 +1,13 @@
+{
+    "version": 1,
+    "revision": 0,
+    "rules": [
+        {
+            "primary-output": "dinput8.dir\\Release\\companion.obj",
+            "outputs": [
+                "dinput8.dir\\Release\\"
+            ],
+            "requires": []
+        }
+    ]
+}

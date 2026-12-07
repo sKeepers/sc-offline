@@ -143,16 +143,16 @@ sco_result CrewLoad(const sco_api* api, sco_plugin* self) {
         "Puts you in the target ship's first seat whose name has these words, removing an NPC in it", Sit, seat, 1);
     if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "crew.stand_all", "Everyone stand up",
         "You and every NPC on the target ship get out of the seats", StandAll);
-    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "crew.fill", "Fill empty seats",
+    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "crew.fill", "Занять свободные кресла",
         "Puts an NPC of this archetype in every empty seat of the target ship", Fill, npc, 1);
     if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "crew.clear", "Remove NPC crew",
         "Removes every NPC from the target ship's seats", Clear);
-    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "crew.power_on", "Power on",
+    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "crew.power_on", "Включить питание",
         "Sends the game's Flight Ready event to the target ship", PowerOn);
     if (r == SCO_OK) r = api->subscribe(self, "tick", OnTick, nullptr);
     if (r != SCO_OK) return r;   // the host releases what was registered
     // Its page of the menu (and keys), through sco.ui; the menu shell draws it (tabs.h).
-    RegisterBuiltinTab(api, self, "crew.crew", "Crew", kTabCrew, DrawCrewTab);
+    RegisterBuiltinTab(api, self, "crew.crew", "Экипаж", kTabCrew, DrawCrewTab);
     g_ticking = true;
     return SCO_OK;
 }
