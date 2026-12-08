@@ -25,6 +25,9 @@
 //
 // On Linux, sc-offline.sh runs this inside the game's Wine prefix (see that file).
 #include <windows.h>
+#include <windowsx.h>
+#include <d3d11.h>
+#include <dwmapi.h>
 #include <bcrypt.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -43,9 +46,24 @@
 #include <share.h>
 #include <ctime>
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
+#include "install_identity_win32.h"
+#include "localization_win32.h"
+#include "locale_ru_builtin.h"
 #include "../src/version.h"
+#include "../src/private_network_ranges.h"
+#define IMGUI_DEFINE_MATH_OPERATORS
+#include "../src/third_party/imgui/imgui.h"
+#include "../src/third_party/imgui/imgui_impl_win32.h"
+#include "../src/third_party/imgui/imgui_impl_dx11.h"
+#include "../src/third_party/imgui/imgui_internal.h"
+#include "localization_ui.h"
+// The plugins page edits a plugin's [settings] in its sco.storage database (sco-core's vendored SQLite).
+#include "../external/sco-core/third_party/sqlite/sqlite3.h"
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "shell32.lib")
@@ -56,6 +74,8 @@
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "d3d11.lib")
+#pragma comment(lib, "dwmapi.lib")
 // Visual styles for the window (issue #20); MSVC embeds this, MinGW builds get classic controls.
 #pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
@@ -139,7 +159,8 @@ static int FailCode(int code, const char* fmt, ...) {
 
 // sc-offline.ini: `key = value` lines; a line starting with '#' is a comment. Unknown keys are reported, not ignored.
 struct Config {
-    wstring game, channel = L"LIVE", bootMap = L"PU_All", startShip = L"DRAK_Cutlass_Black", start;
+    wstring game, channel = L"LIVE", bootMap = L"PU_All", startShip = L"DRAK_Cutlass_Black", start, registryProbe;
+    sco::launcher::locale::Language language = sco::launcher::locale::Language::Auto;
     // What the helper changes on the PC while you play, and undoes when the game closes.
     bool firewall = true, eacHosts = true, eacRename = true;
     // After the game closes: offer to delete the logs the game wrote during this session.
@@ -150,10 +171,14 @@ struct Config {
     bool prereleases = false;
     // After a crash, offer a redacted log bundle and a prefilled bug form (issue #18).
     bool crashReports = true;
-    // Show "Playing sc-offline" on the player's Discord profile while the game runs (issue #34).
-    bool discordPresence = true;
-    // Load plugins from data\plugins (sco-core's plugin loader). Off by default.
-    bool plugins = false;
+    // discord_presence = off from 0.7.4 and older: the Discord plugin (data\plugins\discord) is
+    // turned off once, then the line is dropped. The status itself is that plugin's now.
+    bool discordOff = false;
+    // Load plugins from data\plugins (sco-core's plugin loader). On by default.
+    bool plugins = true;
+    // relocation: the host switch for sco-core's game.relocation (teleport F8, Travel, bookmarks). On by
+    // default; off turns it off for every plugin. On never bypasses sco-core's offline admission.
+    bool relocation = true;
     // The Multiplayer tab (co-presence over sco-core's sco.net): on by default, but nothing networks
     // until the player presses Host or Join. multiplayerAllow: extra IPv4 ranges (a VPN), checked.
     bool multiplayer = true;
@@ -162,8 +187,7 @@ struct Config {
     bool asop = true;
     // Which ship list the terminals show with asop on: ships (ships.txt) or game (the game's own,
     // empty offline). ships when the ini doesn't say, so an older ini gets a usable terminal too.
-    wstring asopFleetList = L"ships";
-};
+    wstring asopFleetList = L"ships";};
 
 static bool ParseOnOff(const wstring& v, bool& out) {
     if (!_wcsicmp(v.c_str(), L"1") || !_wcsicmp(v.c_str(), L"on") || !_wcsicmp(v.c_str(), L"yes") || !_wcsicmp(v.c_str(), L"true")) { out = true; return true; }
@@ -171,32 +195,51 @@ static bool ParseOnOff(const wstring& v, bool& out) {
     return false;
 }
 
-// multiplayer_allow: up to 8 IPv4 ranges "a.b.c.d/n" (n 8 to 32, no host bits set), separated by
-// commas. Fills the ranges and the same list rewritten from the numbers; false for anything else.
+// multiplayer_allow: up to 8 private IPv4 ranges "a.b.c.d/n" (n 8 to 32, no host bits set), separated by
+// commas. Fills the ranges and the same list rewritten from the numbers; failure leaves both empty.
 struct Ipv4Range { uint32_t first, last; };
 static bool ParseAllowList(const wstring& v, std::vector<Ipv4Range>& out, wstring& text) {
     out.clear();
     text.clear();
+    std::vector<Ipv4Range> parsed;
+    wstring canonical;
     for (size_t pos = 0; pos < v.size();) {
         size_t comma = v.find(L',', pos);
         if (comma == wstring::npos) comma = v.size();
         const wstring item = Trim(v.substr(pos, comma - pos));
         pos = comma + 1;
         unsigned a = 0, b = 0, c = 0, d = 0, n = 0;
-        wchar_t extra = 0;
-        if (item.empty() || !iswdigit(item[0]) ||
-            swscanf_s(item.c_str(), L"%u.%u.%u.%u/%u%c", &a, &b, &c, &d, &n, &extra, 1u) != 5)
-            return false;
-        if (a > 255 || b > 255 || c > 255 || d > 255 || n < 8 || n > 32 || out.size() >= 8) return false;
+        size_t cursor = 0;
+        const auto number = [&](unsigned& value, size_t maxDigits) {
+            const size_t start = cursor;
+            value = 0;
+            while (cursor < item.size() && item[cursor] >= L'0' && item[cursor] <= L'9') {
+                if (cursor - start == maxDigits) return false;
+                value = value * 10 + static_cast<unsigned>(item[cursor++] - L'0');
+            }
+            return cursor != start;
+        };
+        const auto separator = [&](wchar_t expected) {
+            if (cursor == item.size() || item[cursor] != expected) return false;
+            ++cursor;
+            return true;
+        };
+        if (!number(a, 3) || !separator(L'.') || !number(b, 3) || !separator(L'.') ||
+            !number(c, 3) || !separator(L'.') || !number(d, 3) || !separator(L'/') ||
+            !number(n, 2) || cursor != item.size()) return false;
+        if (a > 255 || b > 255 || c > 255 || d > 255 || n < 8 || n > 32 || parsed.size() >= 8) return false;
         const uint32_t ip = (a << 24) | (b << 16) | (c << 8) | d;
         const uint32_t mask = n == 32 ? 0xFFFFFFFFu : ~(0xFFFFFFFFu >> n);
-        if (ip & ~mask) return false;
-        out.push_back({ ip, ip | ~mask });
+        if ((ip & ~mask) || !offline_network::PrivateRange(ip, ip | ~mask)) return false;
+        parsed.push_back({ ip, ip | ~mask });
         wchar_t one[24];
         swprintf_s(one, L"%u.%u.%u.%u/%u", a, b, c, d, n);
-        if (!text.empty()) text += L',';
-        text += one;
+        if (comma < v.size() && pos == v.size()) return false;
+        if (!canonical.empty()) canonical += L',';
+        canonical += one;
     }
+    out = std::move(parsed);
+    text = std::move(canonical);
     return true;
 }
 
@@ -219,6 +262,13 @@ static bool ReadConfig(const wstring& path, Config& c) {
         if (eq == wstring::npos) { Out("[!] sc-offline.ini line %d: expected key = value\n", lineNo); continue; }
         const wstring k = Trim(line.substr(0, eq)), v = Trim(line.substr(eq + 1));
         if      (!_wcsicmp(k.c_str(), L"game"))       c.game = v;
+        else if (!_wcsicmp(k.c_str(), L"language")) {
+            using sco::launcher::locale::Language;
+            c.language = Language::English;
+            if (v == L"ru") c.language = Language::Russian;
+            else if (v == L"auto") c.language = Language::Auto;
+            else if (v != L"en") Out("[!] sc-offline.ini line %d: language must be en, ru or auto; using English\n", lineNo);
+        }
         else if (!_wcsicmp(k.c_str(), L"channel"))    { if (!v.empty()) c.channel = v; }
         else if (!_wcsicmp(k.c_str(), L"boot_map"))   c.bootMap = v;
         else if (!_wcsicmp(k.c_str(), L"start_ship")) c.startShip = v;
@@ -231,10 +281,14 @@ static bool ReadConfig(const wstring& path, Config& c) {
             if (!ParseOnOff(v, c.crashReports)) Out("[!] sc-offline.ini line %d: crash_reports must be on or off\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"discord_presence")) {
-            if (!ParseOnOff(v, c.discordPresence)) Out("[!] sc-offline.ini line %d: discord_presence must be on or off\n", lineNo);
+            bool on = true;
+            if (ParseOnOff(v, on)) c.discordOff = !on;
         }
         else if (!_wcsicmp(k.c_str(), L"plugins")) {
             if (!ParseOnOff(v, c.plugins)) Out("[!] sc-offline.ini line %d: plugins must be on or off\n", lineNo);
+        }
+        else if (!_wcsicmp(k.c_str(), L"relocation")) {
+            if (!ParseOnOff(v, c.relocation)) Out("[!] sc-offline.ini line %d: relocation must be on or off\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"multiplayer")) {
             if (!ParseOnOff(v, c.multiplayer)) Out("[!] sc-offline.ini line %d: multiplayer must be on or off\n", lineNo);
@@ -243,7 +297,7 @@ static bool ReadConfig(const wstring& path, Config& c) {
             std::vector<Ipv4Range> ranges;
             if (!ParseAllowList(v, ranges, c.multiplayerAllow)) {
                 c.multiplayerAllow.clear();
-                Out("[!] sc-offline.ini line %d: multiplayer_allow must be up to 8 IPv4 ranges like 100.64.0.0/10 (/8 or narrower); ignored\n", lineNo);
+                Out("[!] sc-offline.ini line %d: multiplayer_allow must be up to 8 private IPv4 ranges like 100.64.0.0/10; ignored\n", lineNo);
             }
         }
         else if (!_wcsicmp(k.c_str(), L"asop")) {
@@ -252,6 +306,9 @@ static bool ReadConfig(const wstring& path, Config& c) {
         else if (!_wcsicmp(k.c_str(), L"asop_fleet_list")) {
             if (!_wcsicmp(v.c_str(), L"game") || !_wcsicmp(v.c_str(), L"ships")) c.asopFleetList = v;
             else Out("[!] sc-offline.ini line %d: asop_fleet_list must be game or ships\n", lineNo);
+        }
+        else if (!_wcsicmp(k.c_str(), L"mining") || !_wcsicmp(k.c_str(), L"mining_debug")) {
+            Out("[!] sc-offline.ini line %d: mining moved to plugin settings; use data/plugins/mining/import_settings.py deliberately while launcher/game are closed\n", lineNo);
         }
         else if (!_wcsicmp(k.c_str(), L"check_updates")) {
             if (!ParseOnOff(v, c.checkUpdates)) Out("[!] sc-offline.ini line %d: check_updates must be on or off\n", lineNo);
@@ -265,6 +322,7 @@ static bool ReadConfig(const wstring& path, Config& c) {
             if (!_wcsicmp(v.c_str(), L"ask")) c.cleanLogs = true;
             else if (!ParseOnOff(v, c.cleanLogs)) Out("[!] sc-offline.ini line %d: clean_logs must be ask or off\n", lineNo);
         }
+        else if (!_wcsicmp(k.c_str(), L"registry_probe")) c.registryProbe = v;
         else Out("[!] sc-offline.ini line %d: unknown key '%ls'\n", lineNo, k.c_str());
     }
     return true;
@@ -354,8 +412,8 @@ static std::string Sha256(const std::string& bytes) {
 // replaced: sc-offline.ini is kept (new keys are appended to it, commented out), and anything in
 // data\ that the release doesn't ship (wallet, saved places, bookmarks, logs) is left alone.
 
-static const wchar_t* kReleasesApi = L"https://api.github.com/repos/scubamount/sc-offline/releases/latest";
-static const wchar_t* kReleasesList = L"https://api.github.com/repos/scubamount/sc-offline/releases?per_page=20";
+static const wchar_t* kReleasesApi = L"https://api.github.com/repos/scuba-sc/sc-offline/releases/latest";
+static const wchar_t* kReleasesList = L"https://api.github.com/repos/scuba-sc/sc-offline/releases?per_page=20";
 
 static bool HttpGet(const wstring& url, std::string& body, DWORD timeoutMs, size_t cap) {
     body.clear();
@@ -875,7 +933,7 @@ static bool StageZip(const wstring& root, const wstring& zipPath, const std::str
     DWORD code = 1;
     if (!IsFile(tar) || !RunWait(tar, L"\"" + tar + L"\" -xf \"" + zipPath + L"\" -C \"" + ex + L"\"", ex, code) || code) {
         Out("[!] couldn't unpack the zip (Windows' tar.exe %s); nothing changed.\n"
-            "    Update by hand: %s\n", IsFile(tar) ? "failed" : "is missing", "https://github.com/scubamount/sc-offline/releases/latest");
+            "    Update by hand: %s\n", IsFile(tar) ? "failed" : "is missing", "https://github.com/scuba-sc/sc-offline/releases/latest");
         return false;
     }
     const wstring pkg = ex + L"\\sc-offline-" + Wide(tag);
@@ -1138,124 +1196,25 @@ static void Relaunch(const wstring& here) {
 }
 
 
-// --- Discord Rich Presence (issue #34) ------------------------------------------------------
-// While the game runs, the player's Discord profile shows "Playing sc-offline" with the version,
-// the time played and two buttons (the Discord server and the download page). It talks to the
-// Discord app on this PC through its local pipe, \\.\pipe\discord-ipc-N: each frame is an int32
-// opcode, an int32 length and JSON. No SDK, no client secret, no network. Best effort: when
-// Discord isn't running (or under Wine/Proton, where the pipe usually isn't there) nothing happens
-// and play never waits on it. Discord clears the activity when the pipe closes.
+static bool SetPluginDisabled(const wstring& here, const wstring& folder, bool disable);
 
-static const char* kDiscordAppId = "1557514943308242955";   // public; the sc-offline app's assets live there
-static const char* kDiscordInvite = "https://discord.gg/NJKeVfYCCC";
-
-struct Presence { HANDLE stop = nullptr, thread = nullptr; DWORD gamePid = 0; long long start = 0; };
-
-static bool PipeWrite(HANDLE pipe, uint32_t op, const std::string& json) {
-    std::string frame(8, '\0');
-    const uint32_t len = static_cast<uint32_t>(json.size());
-    memcpy(&frame[0], &op, 4); memcpy(&frame[4], &len, 4);
-    frame += json;
-    DWORD put = 0;
-    return WriteFile(pipe, frame.data(), static_cast<DWORD>(frame.size()), &put, nullptr) && put == frame.size();
-}
-
-// Reads one frame, giving up after timeoutMs so a stuck Discord can't hold the launcher.
-static bool PipeRead(HANDLE pipe, uint32_t& op, std::string& json, DWORD timeoutMs) {
-    const ULONGLONG until = GetTickCount64() + timeoutMs;
-    auto readN = [&](char* buf, DWORD n) {
-        DWORD have = 0;
-        while (have < n) {
-            DWORD avail = 0;
-            if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &avail, nullptr)) return false;
-            if (!avail) { if (GetTickCount64() > until) return false; Sleep(20); continue; }
-            DWORD got = 0;
-            if (!ReadFile(pipe, buf + have, std::min<DWORD>(avail, n - have), &got, nullptr) || !got) return false;
-            have += got;
+// Removes every uncommented `key = ...` line from sc-offline.ini. True when the file is written.
+static bool DropIniKey(const wstring& iniPath, const char* key) {
+    std::string text, out;
+    if (!ReadAll(iniPath, text)) return false;
+    for (size_t pos = 0; pos < text.size();) {
+        size_t nl = text.find('\n', pos); nl = nl == std::string::npos ? text.size() : nl + 1;
+        const std::string line = text.substr(pos, nl - pos);
+        pos = nl;
+        const size_t b = line.find_first_not_of(" \t");
+        if (b != std::string::npos && !_strnicmp(line.c_str() + b, key, strlen(key))) {
+            size_t after = b + strlen(key);
+            while (after < line.size() && (line[after] == ' ' || line[after] == '\t')) ++after;
+            if (after < line.size() && line[after] == '=') continue;
         }
-        return true;
-    };
-    char head[8];
-    if (!readN(head, 8)) return false;
-    uint32_t len = 0; memcpy(&op, head, 4); memcpy(&len, head + 4, 4);
-    if (len > 65536) return false;
-    json.assign(len, '\0');
-    return len == 0 || readN(&json[0], len);
-}
-
-static HANDLE ConnectDiscord() {
-    for (int i = 0; i < 10; ++i) {
-        const wstring name = L"\\\\.\\pipe\\discord-ipc-" + std::to_wstring(i);
-        HANDLE h = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-        if (h != INVALID_HANDLE_VALUE) return h;
+        out += line;
     }
-    return INVALID_HANDLE_VALUE;
-}
-
-// The SET_ACTIVITY command. Every value is ours (version, URLs), so nothing needs JSON escaping.
-static std::string ActivityJson(DWORD pid, long long start) {
-    char buf[1400];
-    std::snprintf(buf, sizeof(buf),
-        "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"%lld\",\"args\":{\"pid\":%lu,\"activity\":{"
-        "\"details\":\"Star Citizen offline mod\",\"state\":\"v%s \xC2\xB7 single player\","
-        "\"timestamps\":{\"start\":%lld},"
-        "\"assets\":{\"large_image\":\"sc_offline\",\"large_text\":\"sc-offline v%s\","
-        "\"small_image\":\"sc_offline_small\",\"small_text\":\"Offline, single player\"},"
-        "\"buttons\":[{\"label\":\"Join the Discord\",\"url\":\"%s\"},"
-        "{\"label\":\"Get sc-offline\",\"url\":\"https://github.com/scubamount/sc-offline/releases/latest\"}]}}}",
-        start, (unsigned long)pid, SCO_VERSION, start, SCO_VERSION, kDiscordInvite);
-    return buf;
-}
-
-// Connects, sets the activity and holds the pipe until stop is signalled. Discord may start
-// after the game, so it tries again every 15 s; one launcher.log line says how it went.
-static DWORD WINAPI PresenceThread(void* arg) {
-    Presence& p = *static_cast<Presence*>(arg);
-    bool told = false;
-    while (true) {
-        HANDLE pipe = ConnectDiscord();
-        if (pipe != INVALID_HANDLE_VALUE) {
-            uint32_t op = 0; std::string reply;
-            const bool ready = PipeWrite(pipe, 0, std::string("{\"v\":1,\"client_id\":\"") + kDiscordAppId + "\"}") &&
-                               PipeRead(pipe, op, reply, 3000) && reply.find("\"READY\"") != std::string::npos;
-            const bool set = ready && PipeWrite(pipe, 1, ActivityJson(p.gamePid, p.start)) &&
-                             PipeRead(pipe, op, reply, 3000) && reply.find("\"ERROR\"") == std::string::npos;
-            if (set) {
-                Out("Discord:  showing \"Playing sc-offline\" on your profile (discord_presence = off hides it)\n");
-                // Hold the pipe open (closing it clears the status); drain anything Discord sends.
-                while (WaitForSingleObject(p.stop, 1000) == WAIT_TIMEOUT) {
-                    DWORD avail = 0;
-                    if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &avail, nullptr)) break;   // Discord quit
-                    if (avail && !PipeRead(pipe, op, reply, 1000)) break;
-                }
-                CloseHandle(pipe);
-                if (WaitForSingleObject(p.stop, 0) == WAIT_OBJECT_0) return 0;
-                told = true;
-                continue;   // Discord restarted: try again
-            }
-            CloseHandle(pipe);
-            if (!told) { Out("Discord:  couldn't set the status (%s)\n", ready ? "Discord refused it" : "no answer"); told = true; }
-        } else if (!told) {
-            if (g_log) { std::fprintf(g_log, "Discord:  not running; no status shown\n"); std::fflush(g_log); }
-            told = true;
-        }
-        if (WaitForSingleObject(p.stop, 15000) == WAIT_OBJECT_0) return 0;
-    }
-}
-
-static void StartPresence(Presence& p, DWORD gamePid) {
-    p.gamePid = gamePid;
-    p.start = static_cast<long long>(std::time(nullptr));
-    p.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (p.stop) p.thread = CreateThread(nullptr, 0, PresenceThread, &p, 0, nullptr);
-}
-
-static void StopPresence(Presence& p) {
-    if (!p.thread) return;
-    SetEvent(p.stop);
-    WaitForSingleObject(p.thread, 5000);
-    CloseHandle(p.thread); CloseHandle(p.stop);
-    p.thread = p.stop = nullptr;
+    return WriteAll(iniPath, out);
 }
 
 // Sets `key = value` in sc-offline.ini: replaces the first uncommented line for the key, or appends one.
@@ -1277,7 +1236,7 @@ static bool SetIniValue(const wstring& iniPath, const char* key, const char* val
         pos = nl + 1;
     }
     if (!text.empty() && text.back() != '\n') text += "\r\n";
-    return WriteAll(iniPath, text + "\r\n# Show \"Playing sc-offline\" on your Discord profile while the game runs. on or off.\r\n" + line + "\r\n");
+    return WriteAll(iniPath, text + "\r\n" + line + "\r\n");
 }
 
 // --- Crash reports (issue #18) -------------------------------------------------------------
@@ -1451,14 +1410,14 @@ static int DeleteSessionLogs(const wstring& channelDir, ULONGLONG since) {
 // bounded search of every fixed drive, and finally a folder picker. Every candidate is only
 // accepted when <channel>\Bin64\StarCitizen.exe exists, so a stale or wrong path is skipped.
 
-struct Found { wstring bin; const char* how; };
+using Found = sco::launcher::discovery::Found;
 
-static bool SamePath(const wstring& a, const wstring& b) { return !_wcsicmp(a.c_str(), b.c_str()); }
+static sco::launcher::discovery::InstallIdentity InstallIdentity(const wstring& bin) {
+    return sco::launcher::discovery::ReadInstallIdentity(bin);
+}
 
 static void AddFound(std::vector<Found>& out, const wstring& bin, const char* how) {
-    if (bin.empty()) return;
-    for (const Found& f : out) if (SamePath(f.bin, bin)) return;
-    out.push_back({ bin, how });
+    sco::launcher::discovery::AppendUnique(out, bin, how, InstallIdentity);
 }
 
 // A path the RSI Launcher wrote may point anywhere inside the install (the library folder,
@@ -1697,8 +1656,7 @@ static bool CanWriteTo(const wstring& dir) {
 
 // Drops the last path component: ...\LIVE\Bin64 -> ...\LIVE.
 static wstring ParentDir(const wstring& p) {
-    const size_t s = p.find_last_of(L"\\/");
-    return s == wstring::npos ? p : p.substr(0, s);
+    return sco::launcher::discovery::ParentForSuffix(p);
 }
 
 
@@ -1998,7 +1956,7 @@ static void OfferCrashReport(const wstring& here, const wstring& channelDir, ULO
         zipped ? "" : "; tar.exe failed, so it is a folder - zip it yourself");
     Out("          Look through it before you share it: the redaction covers handle, IDs and user name only.\n");
     if (!AskYes("Open the bug form in your browser (you attach the zip there)?")) return;
-    const std::string url = "https://github.com/scubamount/sc-offline/issues/new?template=bug.yml&title=" +
+    const std::string url = "https://github.com/scuba-sc/sc-offline/issues/new?template=bug.yml&title=" +
         UrlEncode("Crash: ") + "&version=" + UrlEncode(SCO_VERSION) + "&game=" + UrlEncode(gameBuild) +
         "&os=" + UrlEncode(OnWine() ? "Linux (Wine/Proton)" : "Windows");
     ShellExecuteW(nullptr, L"open", Wide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -2328,7 +2286,12 @@ static int Helper(const wstring& op, const wstring& bin, DWORD parentPid, const 
     if (HANDLE ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, eventName.c_str())) { SetEvent(ready); CloseHandle(ready); }
     if (!play) return 0;
 
-    WaitForSingleObject(parent, INFINITE);
+    // Clean up when the launcher says the game closed (before it asks anything), or when the
+    // launcher exits, whichever comes first.
+    HANDLE closed = OpenEventW(SYNCHRONIZE, FALSE, (eventName + L"-closed").c_str());
+    HANDLE waitFor[2] = { parent, closed };
+    WaitForMultipleObjects(closed ? 2 : 1, waitFor, FALSE, INFINITE);
+    if (closed) CloseHandle(closed);
     CloseHandle(parent);
     while (GameRunning()) Sleep(2000);
     const int taken = TakeMod(g, false);
@@ -2336,6 +2299,65 @@ static int Helper(const wstring& op, const wstring& bin, DWORD parentPid, const 
     const int undone = UndoPcChanges(false);
     if (hadPc && undone == 0) Out("[+] PC changes undone\n");
     return taken ? taken : undone;
+}
+
+static bool IsElevated() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    TOKEN_ELEVATION e{}; DWORD n = 0;
+    const bool ok = GetTokenInformation(token, TokenElevation, &e, sizeof(e), &n) != 0;
+    CloseHandle(token);
+    return ok && e.TokenIsElevated;
+}
+
+// Starts the game with normal rights. Run as administrator (the launcher, or StarCitizen.exe's own
+// compatibility box), Windows treats the game as high integrity, and the Vulkan loader then ignores
+// every environment variable (loader_secure_getenv, Vulkan-Loader loader/loader_environment.c): the
+// game's own "disable this implicit layer" switches stop working, so OBS's and Steam's overlay
+// layers load into it. A player's 0.7.5 Game.log shows exactly that, then a crash while the first
+// level loads. When this process is elevated, the game is started with the token of the desktop
+// shell (explorer.exe, normal rights) instead. When that can't be done (UAC off, so the shell is
+// elevated too; or the Secondary Logon service CreateProcessWithTokenW needs is disabled), the game
+// starts as before, with a warning, rather than not at all.
+static bool StartGame(const wstring& exe, wstring& cmd, const wstring& dir, PROCESS_INFORMATION& pi) {
+    STARTUPINFOW si{}; si.cb = sizeof(si);
+    auto plain = [&] { return CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi) != 0; };
+    if (!IsElevated()) return plain();
+    DWORD shellPid = 0;
+    if (HWND shell = GetShellWindow()) GetWindowThreadProcessId(shell, &shellPid);
+    HANDLE shellProc = shellPid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, shellPid) : nullptr;
+    HANDLE shellToken = nullptr, token = nullptr;
+    bool started = false, shellElevated = false;
+    DWORD err = 0;
+    if (shellProc && OpenProcessToken(shellProc, TOKEN_QUERY | TOKEN_DUPLICATE, &shellToken)) {
+        TOKEN_ELEVATION e{}; DWORD n = 0;
+        shellElevated = GetTokenInformation(shellToken, TokenElevation, &e, sizeof(e), &n) && e.TokenIsElevated;
+        if (!shellElevated &&
+            DuplicateTokenEx(shellToken, TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT | TOKEN_ADJUST_SESSIONID,
+                             nullptr, SecurityImpersonation, TokenPrimary, &token)) {
+            // The token doesn't carry this process's environment: pass ours (the SC_OFFLINE_* variables).
+            wchar_t* env = GetEnvironmentStringsW();
+            started = CreateProcessWithTokenW(token, 0, exe.c_str(), cmd.data(), CREATE_UNICODE_ENVIRONMENT,
+                                              env, dir.c_str(), &si, &pi) != 0;
+            if (env) FreeEnvironmentStringsW(env);
+        }
+    }
+    if (!started) err = GetLastError();
+    if (token) CloseHandle(token);
+    if (shellToken) CloseHandle(shellToken);
+    if (shellProc) CloseHandle(shellProc);
+    if (started) {
+        Out("[i] sc-offline was started as administrator; the game was started with normal rights anyway\n"
+            "    (as administrator, Windows lets overlay layers such as OBS into the game, and they can crash it).\n");
+        return true;
+    }
+    if (shellElevated)
+        Out("[!] Windows' User Account Control is off, so everything, the game included, runs as administrator.\n"
+            "    Overlay layers (OBS, Steam) then load into the game and can crash it; close OBS before playing.\n");
+    else
+        Out("[!] sc-offline was started as administrator and couldn't start the game with normal rights (error %lu);\n"
+            "    it starts as administrator. If it crashes while loading, start sc-offline.exe normally.\n", err);
+    return plain();
 }
 
 // Starts the helper: hidden and unelevated when the game folder is writable, otherwise elevated
@@ -2468,95 +2490,251 @@ static CheckResult SelfChecks(const wstring& here, const Config& cfg, const Game
 
 // --- Launcher window (issue #20) -----------------------------------------------------------
 // Double-clicking sc-offline.exe (no arguments, its own console) opens this window instead of the
-// console run. Every button runs `sc-offline.exe <command>` as a hidden child with SC_OFFLINE_GUI
-// set, so the window and the CLI share one code path: the child's output is streamed into the box,
-// and its [y/N] questions are answered by the Yes/No buttons through its stdin.
+// console run. It is drawn with ImGui on Direct3D 11 (the vendored src/third_party/imgui, the same
+// copy the mod's menu uses). Every command button runs `sc-offline.exe <command>` as a hidden child
+// with SC_OFFLINE_GUI set, so the window and the CLI share one code path: the child's output is
+// streamed into the Output page, and its [y/N] questions are answered by the Yes/No buttons through
+// its stdin. The Plugins page manages data\plugins\<id>\ itself (see the section below).
 
-enum { kIdPlay = 101, kIdStatus, kIdUpdate, kIdInstall, kIdUninstall, kIdSettings, kIdLogs, kIdYes, kIdNo,
-       kIdOutput, kIdLight, kIdLightText, kIdPrompt, kIdDiscord };
-enum { kMsgOutput = WM_APP + 1, kMsgDone, kTimerLight = 1 };
+enum { kMsgOutput = WM_APP + 1, kMsgDone };
+
+enum Action { kActNone, kActPlay, kActStatus, kActUpdate, kActInstall, kActUninstall, kActSettings, kActLogs,
+              kActYes, kActNo, kActCopy, kActMinimize, kActClose, kActPluginsDir, kActPluginsOn, kActDiscord };
+
+enum Icon { kIcoPlay, kIcoInstall, kIcoStatus, kIcoUpdate, kIcoHome, kIcoOutput, kIcoSettings, kIcoFolder,
+            kIcoPad, kIcoShield, kIcoBolt, kIcoCheck, kIcoMark, kIcoServer, kIcoUsers, kIcoMods, kIcoSearch };
+
+// The home page's list: each row runs `sc-offline.exe <cmd>` as a hidden child (see RunCommand).
+using LocaleKey = sco::launcher::locale::Key;
+struct GuiCommand { const char* id; LocaleKey label; const wchar_t* cmd; Action act; Icon icon; };
+static const GuiCommand kGuiCommands[] = {
+    { "Play", LocaleKey::Play, L"play", kActPlay, kIcoPlay },
+    { "Status", LocaleKey::Status, L"status", kActStatus, kIcoStatus },
+    { "Update", LocaleKey::Update, L"update", kActUpdate, kIcoUpdate },
+    { "Install", LocaleKey::Install, L"install", kActInstall, kIcoInstall },
+    { "Uninstall", LocaleKey::Uninstall, L"uninstall", kActUninstall, kIcoShield },
+};
+static const int kGuiCommandCount = int(ARRAYSIZE(kGuiCommands));
+
+static const ImU32 kUiBg          = IM_COL32(21, 21, 23, 255);
+static const ImU32 kUiSide        = IM_COL32(17, 17, 19, 255);
+static const ImU32 kUiCard        = IM_COL32(27, 27, 30, 255);
+static const ImU32 kUiRow         = IM_COL32(36, 36, 40, 255);
+static const ImU32 kUiRowHover    = IM_COL32(46, 46, 51, 255);
+static const ImU32 kUiLine        = IM_COL32(40, 40, 44, 255);
+static const ImU32 kUiText        = IM_COL32(236, 236, 240, 255);
+static const ImU32 kUiTextBody    = IM_COL32(190, 192, 198, 255);
+static const ImU32 kUiTextDim     = IM_COL32(118, 118, 126, 255);
+static const ImU32 kUiTextFaint   = IM_COL32(74, 74, 82, 255);
+static const ImU32 kUiAccent      = IM_COL32(236, 236, 240, 255);
+static const ImU32 kUiAction      = IM_COL32(226, 226, 230, 255);
+static const ImU32 kUiActionHover = IM_COL32(255, 255, 255, 255);
+static const ImU32 kUiActionText  = IM_COL32(14, 14, 16, 255);
+static const ImU32 kUiBannerFrom  = IM_COL32(62, 62, 68, 255);
+static const ImU32 kUiBannerTo    = IM_COL32(31, 32, 37, 255);
+static const ImU32 kUiGreen       = IM_COL32(46, 196, 118, 255);
+static const ImU32 kUiRed         = IM_COL32(70, 70, 76, 255);
+static const ImU32 kUiWarn        = IM_COL32(255, 132, 104, 255);
+
+static const float kUiW = 720, kUiH = 328, kUiSideW = 72, kUiTop = 46, kUiPad = 18, kUiGap = 14;
+static const double kIntroSpin = 0.9, kIntroGrow = 0.42, kIntroFade = 0.3;
+
+// One `[settings]` line of a plugin.ini (sco-core sdk/docs/plugin-ini.md).
+struct PluginSetting {
+    std::string name, type, label, help, def;   // type: bool, int, float, string or enum
+    bool hasMin = false, hasMax = false;
+    long long minI = 0, maxI = 0;
+    double minF = 0, maxF = 0;
+    std::vector<std::string> choices;
+    std::string value;      // what the game reads at its next start: the kept value, else the default
+    bool kept = false;      // a value is kept in the plugin's database
+    char edit[256] = "";    // the text in the editor
+};
+
+// One data/plugins/<folder>/ with a plugin.ini.
+struct PluginEntry {
+    wstring folder;
+    std::string id, name, version, author, about, kind;   // id is the folder name: the host requires id == folder
+    bool disabled = false;       // the folder holds an entry named "disabled"
+    bool settingsBad = false;    // a [settings] line this reader doesn't understand (the host may refuse the plugin)
+    std::vector<PluginSetting> settings;
+};
 
 struct Gui {
-    HWND wnd = nullptr, out = nullptr, light = nullptr, lightText = nullptr, prompt = nullptr, yes = nullptr, no = nullptr;
-    HWND buttons[5] = {};
+    HWND wnd = nullptr;
     HANDLE child = nullptr, childIn = nullptr;
-    std::wstring tail;           // the end of the output, to spot a [y/N] question
-    std::wstring running;        // command being run, "" when idle
-    int state = 0;               // 0 grey (unknown / game running), 1 green, 2 red
-    bool hasLeftovers = false;
-    HFONT font = nullptr, mono = nullptr, mark = nullptr;
-    HBRUSH brushes[3] = {};
+    std::wstring tail;
+    std::wstring running;
+    bool hasLeftovers = false, gameUp = false;
+    std::string lightTitle, lightDetail;
+    std::string log;
+    std::vector<size_t> lines{ 0 };
+    bool newOutput = false;
+    bool jumpToEnd = false;
+    std::string question;
+    Action action = kActNone;
+    int sel = 0;
+    int page = 0;                // 0 home, 1 output, 2 plugins
+    double contentSince = 0, introStart = 0, pageSince = 0;
+    bool introDone = false, animating = false, focused = true, inFrame = false, sizing = false, occluded = false, dwmBorder = false;
+    RECT splash{}, full{};
+    LONG fullW = 0, fullH = 0;
+    float dpi = 1.0f, controlsX = 0;
+    ULONGLONG lastRefresh = 0;
+    ID3D11Device* dev = nullptr;
+    ID3D11DeviceContext* ctx = nullptr;
+    IDXGISwapChain* swap = nullptr;
+    ID3D11RenderTargetView* rtv = nullptr;
+    UINT resizeW = 0, resizeH = 0;
+    ImFont* font = nullptr;
+    ImFont* bold = nullptr;
+    ImFont* mono = nullptr;
     wstring here;
+    bool discord = false, pluginsOn = true;   // the Discord plugin is on; plugins in sc-offline.ini
+    std::vector<PluginEntry> plugins;
+    ULONGLONG pluginsAt = 0;
+    char plugSearch[64] = "";
+    float plugScroll = 0;
+    std::string plugOpen;        // folder of the plugin whose settings are open; "" shows the list
+    std::string note;            // a short message on the plugins page
+    double noteAt = 0;
+    sco::launcher::locale::Localizer locale;
+    bool localeGlyphsChecked = false;
+    bool folderKnown = false;
+    std::vector<std::pair<LocaleKey, std::string>> leftovers;
 };
 static Gui g_gui;
 
-// What the light shows. Uses only cheap facts (no drive search): the game folder from
-// sc-offline.ini or the one remembered from the last run.
-static void RefreshLight() {
+static const char* T(LocaleKey key) { return g_gui.locale.Text(key); }
+static std::string F(LocaleKey key, std::initializer_list<sco::launcher::locale::Argument> arguments) {
+    return g_gui.locale.Format(key, arguments);
+}
+
+static void RefreshWindowTitle() {
+    if (g_gui.wnd) SetWindowTextW(g_gui.wnd, Wide(F(LocaleKey::WindowTitle, {{"version", SCO_VERSION}})).c_str());
+}
+
+static void LoadLocale() {
     Gui& g = g_gui;
-    Config cfg;
-    { FILE* saved = g_log; g_log = nullptr; ReadConfig(g.here + L"\\sc-offline.ini", cfg); g_log = saved; }
-    wstring bin = cfg.game.empty() ? L"" : ToBin64(cfg.game, cfg.channel);
-    if (bin.empty()) { std::vector<Found> f; FromRemembered(g.here, cfg.channel, f); if (!f.empty()) bin = f.front().bin; }
-    std::wstring text;
-    std::vector<std::wstring> left;
-    if (!bin.empty()) {
-        const GamePaths p(bin);
-        const DllInfo d = Identify(p.dll);
-        if (IsFile(p.marker) || (d.present && d.ours)) left.push_back(L"the mod is still in Bin64");
-    }
-    const std::string pc = PcChangesLeft();
-    if (!pc.empty()) {
-        for (const FwRule& r : kFwRules) if (Field(pc, r.key) == "added") left.push_back(std::wstring(L"firewall rule \"") + r.name + L"\"");
-        if (Field(pc, "hosts") == "added") left.push_back(L"the EAC line in the hosts file");
-        if (Field(pc, "eac") == "renamed") left.push_back(L"EasyAntiCheat_EOS.exe renamed to .bak");
-    }
-    g.hasLeftovers = !left.empty();
-    const bool gameUp = GameRunning();
-    if (gameUp) {
-        g.state = 2; text = L"NOT safe to go online: Star Citizen is running. When it closes, sc-offline takes the mod out and undoes its PC changes.";
-    } else if (!left.empty()) {
-        g.state = 2; text = L"NOT safe to go online yet. Click Uninstall to undo: ";
-        for (size_t i = 0; i < left.size(); ++i) text += (i ? L"; " : L"") + left[i];
-    } else if (bin.empty()) {
-        g.state = 0; text = L"Game folder not known yet. Click Status or Play to find it. No PC changes are left over.";
+    Config config;
+    ReadConfig(g.here + L"\\sc-offline.ini", config);
+    g.locale = sco::launcher::locale::Localizer(PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN);
+    g.locale.Select(config.language);
+    std::string bytes;
+    const auto result = sco::launcher::locale::ReadLocaleFile(g.here + L"\\data\\locales\\ru.ini", bytes);
+    if (result == sco::launcher::locale::FileResult::Ready) g.locale.LoadRussian(bytes);
+    else if (result == sco::launcher::locale::FileResult::Missing)
+        g.locale.LoadRussian(sco::launcher::locale::kBuiltinRussianCatalogue);
+}
+
+static void RefreshLightText() {
+    Gui& g = g_gui;
+    if (g.gameUp) {
+        g.lightTitle = T(LocaleKey::UnsafeRunning);
+        g.lightDetail = T(LocaleKey::RunningDetail);
+    } else if (!g.leftovers.empty()) {
+        g.lightTitle = T(LocaleKey::UnsafeLeftovers);
+        std::string items;
+        for (const auto& leftover : g.leftovers) {
+            if (!items.empty()) items += "; ";
+            items += leftover.first == LocaleKey::LeftFirewall ?
+                F(leftover.first, {{"name", leftover.second}}) : T(leftover.first);
+        }
+        g.lightDetail = F(LocaleKey::UndoDetail, {{"items", items}});
+    } else if (!g.folderKnown) {
+        g.lightTitle = T(LocaleKey::UnknownFolder);
+        g.lightDetail = T(LocaleKey::UnknownFolderDetail);
     } else {
-        g.state = 1; text = L"Safe to go online: the mod is out of the game folder and no PC changes are left.";
-    }
-    SetWindowTextW(g.lightText, text.c_str());
-    InvalidateRect(g.light, nullptr, TRUE);
-    const bool idle = g.running.empty();
-    for (int i = 0; i < 5; ++i) {
-        bool on = idle && !gameUp;
-        if (i == 4) on = on && g.hasLeftovers;   // Uninstall: only with something to undo
-        if (i == 1) on = idle;                   // Status: always, it changes nothing
-        EnableWindow(g.buttons[i], on);
+        g.lightTitle = T(LocaleKey::SafeOnline);
+        g.lightDetail = T(LocaleKey::SafeDetail);
     }
 }
 
-static void AppendOutput(const std::wstring& w) {
+static void AdmitLocaleGlyphs() {
     Gui& g = g_gui;
-    std::wstring t;
-    for (wchar_t c : w) { if (c == L'\r') continue; if (c == L'\n') t += L"\r\n"; else t += c; }
-    const int len = GetWindowTextLengthW(g.out);
-    if (len > 400000) { SendMessageW(g.out, EM_SETSEL, 0, 100000); SendMessageW(g.out, EM_REPLACESEL, FALSE, (LPARAM)L""); }
-    const int end = GetWindowTextLengthW(g.out);
-    SendMessageW(g.out, EM_SETSEL, end, end);
-    SendMessageW(g.out, EM_REPLACESEL, FALSE, (LPARAM)t.c_str());
-    SendMessageW(g.out, EM_SCROLLCARET, 0, 0);
+    if (g.localeGlyphsChecked) return;
+    const auto& catalogue = g.locale.RussianCatalogue();
+    g.locale.SetGlyphCoverage(sco::launcher::locale::CatalogueGlyphs(catalogue, g.font) &&
+        sco::launcher::locale::CatalogueGlyphs(catalogue, g.bold) &&
+        sco::launcher::locale::CatalogueGlyphs(catalogue, g.mono));
+    g.localeGlyphsChecked = true;
+    RefreshLightText();
+    RefreshWindowTitle();
+}
+
+static double Seconds() {
+    static LARGE_INTEGER f{};
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    LARGE_INTEGER c; QueryPerformanceCounter(&c);
+    return double(c.QuadPart) / double(f.QuadPart);
+}
+
+// What the status banner shows. Uses only cheap facts (no drive search): the game folder from
+// sc-offline.ini or the one remembered from the last run.
+static void RefreshLight() {
+    Gui& g = g_gui;
+    g.lastRefresh = GetTickCount64();
+    Config cfg;
+    { FILE* saved = g_log; g_log = nullptr; ReadConfig(g.here + L"\\sc-offline.ini", cfg); g_log = saved; }
+    g.discord = IsFile(g.here + L"\\data\\plugins\\discord\\plugin.ini") &&
+                GetFileAttributesW((g.here + L"\\data\\plugins\\discord\\disabled").c_str()) == INVALID_FILE_ATTRIBUTES;
+    g.pluginsOn = cfg.plugins;
+    wstring bin = cfg.game.empty() ? L"" : ToBin64(cfg.game, cfg.channel);
+    if (bin.empty()) { std::vector<Found> f; FromRemembered(g.here, cfg.channel, f); if (!f.empty()) bin = f.front().bin; }
+    g.leftovers.clear();
+    if (!bin.empty()) {
+        const GamePaths p(bin);
+        const DllInfo d = Identify(p.dll);
+        if (IsFile(p.marker) || (d.present && d.ours)) g.leftovers.emplace_back(LocaleKey::LeftMod, "");
+    }
+    const std::string pc = PcChangesLeft();
+    if (!pc.empty()) {
+        for (const FwRule& r : kFwRules) if (Field(pc, r.key) == "added") g.leftovers.emplace_back(LocaleKey::LeftFirewall, Narrow(r.name));
+        if (Field(pc, "hosts") == "added") g.leftovers.emplace_back(LocaleKey::LeftHosts, "");
+        if (Field(pc, "eac") == "renamed") g.leftovers.emplace_back(LocaleKey::LeftEac, "");
+    }
+    g.hasLeftovers = !g.leftovers.empty();
+    g.gameUp = GameRunning();
+    g.folderKnown = !bin.empty();
+    RefreshLightText();
+}
+
+static void IndexLines() {
+    Gui& g = g_gui;
+    g.lines.assign(1, 0);
+    for (size_t i = 0; i < g.log.size(); ++i) if (g.log[i] == '\n') g.lines.push_back(i + 1);
+}
+
+static void ClearOutput() {
+    Gui& g = g_gui;
+    g.log.clear(); g.lines.assign(1, 0); g.tail.clear(); g.question.clear();
+}
+
+static void AppendOutput(const std::wstring& w, bool parseQuestion = true) {
+    Gui& g = g_gui;
+    std::string t = Narrow(w);
+    t.erase(std::remove(t.begin(), t.end(), '\r'), t.end());
+    if (g.log.size() + t.size() > 150000) {
+        const size_t cut = g.log.find('\n', 50000);
+        g.log.erase(0, cut == std::string::npos ? g.log.size() : cut + 1);
+        IndexLines();
+    }
+    const size_t from = g.log.size();
+    g.log += t;
+    for (size_t i = from; i < g.log.size(); ++i) if (g.log[i] == '\n') g.lines.push_back(i + 1);
+    g.newOutput = true;
+    if (!parseQuestion) return;
     g.tail += w;
     if (g.tail.size() > 600) g.tail.erase(0, g.tail.size() - 600);
-    // A question is the last line, ending in "[y/N] " with no newline after it.
     const size_t q = g.tail.rfind(L"[y/N] ");
-    const bool asking = q != std::wstring::npos && q + 6 == g.tail.size();
-    if (asking) {
+    if (q != std::wstring::npos && q + 6 == g.tail.size()) {
         const size_t nl = g.tail.find_last_of(L'\n', q);
-        SetWindowTextW(g.prompt, g.tail.substr(nl == std::wstring::npos ? 0 : nl + 1, q - (nl == std::wstring::npos ? 0 : nl + 1)).c_str());
+        const size_t start = nl == std::wstring::npos ? 0 : nl + 1;
+        g.question = Narrow(g.tail.substr(start, q - start));
+        while (!g.question.empty() && g.question.back() == ' ') g.question.pop_back();
+    } else {
+        g.question.clear();
     }
-    ShowWindow(g.prompt, asking ? SW_SHOW : SW_HIDE);
-    ShowWindow(g.yes, asking ? SW_SHOW : SW_HIDE);
-    ShowWindow(g.no, asking ? SW_SHOW : SW_HIDE);
-    if (asking) SetFocus(g.no);
 }
 
 struct ReaderArgs { HANDLE pipe, proc; HWND wnd; };
@@ -2565,7 +2743,6 @@ static DWORD WINAPI ReaderThread(void* p) {
     char buf[4096]; DWORD got = 0; std::string pending;
     while (ReadFile(a.pipe, buf, sizeof(buf), &got, nullptr) && got) {
         pending.append(buf, got);
-        // Hand over whole UTF-8 sequences only.
         size_t cut = pending.size();
         while (cut > 0 && cut > pending.size() - 4 && (pending[cut - 1] & 0xC0) == 0x80) --cut;
         if (cut > 0 && (unsigned char)pending[cut - 1] >= 0xC0) --cut;
@@ -2600,11 +2777,17 @@ static void RunCommand(const wchar_t* cmd) {
     const BOOL ok = CreateProcessW(self, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, g.here.c_str(), &si, &pi);
     SetEnvironmentVariableW(L"SC_OFFLINE_GUI", nullptr);
     CloseHandle(outW); CloseHandle(inR);
-    if (!ok) { CloseHandle(outR); CloseHandle(inW); AppendOutput(L"[!] couldn't start sc-offline.exe " + wstring(cmd) + L"\n"); return; }
+    if (!ok) {
+        CloseHandle(outR); CloseHandle(inW);
+        AppendOutput(L"[!] " + Wide(F(LocaleKey::ChildStartError, {{"command", Narrow(cmd)}})) + L"\n", false);
+        return;
+    }
     CloseHandle(pi.hThread);
-    g.child = pi.hProcess; g.childIn = inW; g.running = cmd; g.tail.clear();
-    SetWindowTextW(g.out, L"");
+    g.child = pi.hProcess; g.childIn = inW; g.running = cmd;
+    ClearOutput();
     AppendOutput(L"> sc-offline.exe " + wstring(cmd) + L"\n");
+    if (!wcscmp(cmd, L"status") || !wcscmp(cmd, L"update")) { g.page = 1; g.pageSince = Seconds(); }
+    g.jumpToEnd = true;
     RefreshLight();
     HANDLE dup = nullptr;
     DuplicateHandle(GetCurrentProcess(), pi.hProcess, GetCurrentProcess(), &dup, SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, 0);
@@ -2619,121 +2802,1301 @@ static void Answer(bool yes) {
     AppendOutput(yes ? L"y\n" : L"n\n");
 }
 
-static void Layout(HWND wnd) {
+static float Px(float v) { return v * g_gui.dpi; }
+static float Clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+static float EaseOut(float t) { t = Clamp01(t); return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t); }
+
+static ImU32 Mix(ImU32 a, ImU32 b, float t) {
+    const ImVec4 x = ImGui::ColorConvertU32ToFloat4(a), y = ImGui::ColorConvertU32ToFloat4(b);
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t, x.z + (y.z - x.z) * t, x.w + (y.w - x.w) * t));
+}
+
+static ImU32 Col(ImU32 c, float alpha = 1.0f) { return ImGui::GetColorU32(c, alpha); }
+
+static float Anim(ImGuiID id, float target, float speed = 16.0f) {
+    float* v = ImGui::GetStateStorage()->GetFloatRef(id, target);
+    *v += (target - *v) * (1.0f - std::exp(-speed * ImGui::GetIO().DeltaTime));
+    if (std::fabs(target - *v) < 0.002f) *v = target; else g_gui.animating = true;
+    return *v;
+}
+
+static float Since(double since, double secs) {
+    const float t = Clamp01(float((Seconds() - since) / secs));
+    if (t < 1.0f) g_gui.animating = true;
+    return EaseOut(t);
+}
+
+struct UseFont {
+    explicit UseFont(ImFont* f, float size = 0.0f) { ImGui::PushFont(f, size); }
+    ~UseFont() { ImGui::PopFont(); }
+};
+
+static void Label(ImVec2 at, ImU32 col, const char* s, const char* end = nullptr) {
+    ImGui::GetWindowDrawList()->AddText(at, Col(col), s, end);
+}
+
+static void UiSpinner(ImVec2 c, float r, float thick, ImU32 col) {
+    const float t = float(ImGui::GetTime());
+    const float start = t * 6.0f, len = 3.14159265f * (0.3f + 1.2f * (0.5f + 0.5f * std::sin(t * 3.2f)));
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->PathArcTo(c, r, start, start + len, 40);
+    dl->PathStroke(Col(col), ImDrawFlags_None, thick);
+    if (g_gui.focused) g_gui.animating = true;
+}
+
+static ImU32 Fade(ImU32 c, float a) {
+    const ImU32 alpha = ImU32(float((c >> IM_COL32_A_SHIFT) & 0xFF) * a);
+    return (c & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+}
+
+static std::string Fit(std::string s, float width, bool fromLeft) {
+    return sco::launcher::locale::FitText(std::move(s), width, fromLeft);
+}
+
+static void DrawIcon(Icon icon, ImVec2 c, float s, ImU32 col) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float t = Px(1.6f);
+    auto P = [&](float x, float y) { return ImVec2(c.x + x * s, c.y + y * s); };
+    auto line = [&](std::initializer_list<ImVec2> pts, bool closed = false) {
+        ImVec2 v[8]; int n = 0;
+        for (const ImVec2& p : pts) if (n < 8) v[n++] = p;
+        dl->AddPolyline(v, n, col, closed ? ImDrawFlags_Closed : ImDrawFlags_None, t);
+    };
+    switch (icon) {
+    case kIcoPlay: dl->AddTriangleFilled(P(-0.55f, -0.8f), P(0.8f, 0.0f), P(-0.55f, 0.8f), col); break;
+    case kIcoInstall:
+        line({ P(0, -0.9f), P(0, 0.3f) });
+        line({ P(-0.45f, -0.15f), P(0, 0.3f), P(0.45f, -0.15f) });
+        line({ P(-0.9f, 0.35f), P(-0.9f, 0.9f), P(0.9f, 0.9f), P(0.9f, 0.35f) });
+        break;
+    case kIcoStatus:
+        line({ P(-0.95f, 0.1f), P(-0.45f, 0.1f), P(-0.2f, -0.6f), P(0.15f, 0.7f), P(0.4f, 0.1f), P(0.95f, 0.1f) });
+        break;
+    case kIcoUpdate: {
+        const float r = 0.75f * s, a1 = 1.6f * IM_PI;
+        dl->PathArcTo(c, r, 0.1f * IM_PI, a1, 24);
+        dl->PathStroke(col, ImDrawFlags_None, t);
+        const ImVec2 e(c.x + r * std::cos(a1), c.y + r * std::sin(a1)), d(-std::sin(a1), std::cos(a1)), n(-d.y, d.x);
+        line({ e - d * (0.45f * s) + n * (0.4f * s), e, e - d * (0.45f * s) - n * (0.4f * s) });
+        break;
+    }
+    case kIcoHome:
+        line({ P(-0.9f, -0.05f), P(0, -0.85f), P(0.9f, -0.05f) });
+        line({ P(-0.62f, -0.3f), P(-0.62f, 0.85f), P(0.62f, 0.85f), P(0.62f, -0.3f) });
+        break;
+    case kIcoOutput:
+        dl->AddRect(P(-0.95f, -0.8f), P(0.95f, 0.8f), col, 0.25f * s, 0, t);
+        line({ P(-0.55f, -0.3f), P(-0.2f, 0.0f), P(-0.55f, 0.3f) });
+        line({ P(0.0f, 0.35f), P(0.5f, 0.35f) });
+        break;
+    case kIcoSettings:
+        for (int i = -1; i <= 1; ++i) {
+            const float y = 0.62f * float(i), k = i < 0 ? 0.35f : i == 0 ? -0.35f : 0.15f;
+            line({ P(-0.9f, y), P(0.9f, y) });
+            dl->AddCircleFilled(P(k, y), 0.24f * s, col, 12);
+        }
+        break;
+    case kIcoFolder:
+        line({ P(-0.95f, -0.75f), P(-0.3f, -0.75f), P(-0.1f, -0.5f), P(0.95f, -0.5f), P(0.95f, 0.8f), P(-0.95f, 0.8f) }, true);
+        break;
+    case kIcoPad:
+        dl->AddRect(P(-0.95f, -0.55f), P(0.95f, 0.6f), col, 0.5f * s, 0, t);
+        line({ P(-0.6f, 0.02f), P(-0.15f, 0.02f) });
+        line({ P(-0.375f, -0.21f), P(-0.375f, 0.25f) });
+        dl->AddCircleFilled(P(0.32f, -0.08f), 0.12f * s, col, 10);
+        dl->AddCircleFilled(P(0.58f, 0.15f), 0.12f * s, col, 10);
+        break;
+    case kIcoShield:
+        line({ P(0, -0.95f), P(0.8f, -0.6f), P(0.7f, 0.3f), P(0, 0.95f), P(-0.7f, 0.3f), P(-0.8f, -0.6f) }, true);
+        break;
+    case kIcoBolt:
+        dl->AddTriangleFilled(P(0.2f, -0.95f), P(0.1f, 0.15f), P(-0.65f, 0.15f), col);
+        dl->AddTriangleFilled(P(-0.1f, -0.15f), P(0.65f, -0.15f), P(-0.2f, 0.95f), col);
+        break;
+    case kIcoCheck: line({ P(-0.8f, 0.05f), P(-0.25f, 0.6f), P(0.85f, -0.55f) }); break;
+    case kIcoMark:
+        dl->AddCircle(c, 0.92f * s, col, 40, Px(2.2f));
+        dl->AddTriangleFilled(P(-0.28f, -0.45f), P(0.5f, 0.0f), P(-0.28f, 0.45f), col);
+        break;
+    case kIcoServer:
+        for (int i = 0; i < 2; ++i) {
+            const float top = i ? 0.1f : -0.85f, bottom = i ? 0.85f : -0.1f;
+            dl->AddRect(P(-0.9f, top), P(0.9f, bottom), col, 0.2f * s, 0, t);
+            dl->AddCircleFilled(P(0.5f, (top + bottom) * 0.5f), 0.12f * s, col, 10);
+        }
+        break;
+    case kIcoUsers:
+        dl->AddCircle(P(-0.3f, -0.4f), 0.3f * s, col, 20, t);
+        dl->PathArcTo(P(-0.3f, 0.75f), 0.6f * s, IM_PI * 1.05f, IM_PI * 1.95f, 20);
+        dl->PathStroke(col, ImDrawFlags_None, t);
+        dl->AddCircle(P(0.48f, -0.25f), 0.24f * s, col, 20, t);
+        dl->PathArcTo(P(0.48f, 0.75f), 0.46f * s, IM_PI * 1.1f, IM_PI * 1.9f, 20);
+        dl->PathStroke(col, ImDrawFlags_None, t);
+        break;
+    case kIcoMods:
+        for (int i = 0; i < 4; ++i) {
+            const float x = (i & 1) ? 0.1f : -0.9f, y = (i & 2) ? 0.1f : -0.9f;
+            if (i == 1) dl->AddRectFilled(P(x, y), P(x + 0.8f, y + 0.8f), col, 0.22f * s);
+            else dl->AddRect(P(x, y), P(x + 0.8f, y + 0.8f), col, 0.22f * s, 0, t);
+        }
+        break;
+    case kIcoSearch:
+        dl->AddCircle(P(-0.15f, -0.15f), 0.62f * s, col, 24, t);
+        line({ P(0.32f, 0.32f), P(0.88f, 0.88f) });
+        break;
+    }
+}
+
+static float UiCard(ImVec2 lo, ImVec2 hi, Icon icon, const char* title) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(lo, hi, Col(kUiCard), Px(10));
+    const float cy = lo.y + Px(22);
+    DrawIcon(icon, ImVec2(lo.x + Px(24), cy), Px(7), Col(kUiAccent));
+    {
+        UseFont f(g_gui.bold);
+        Label(ImVec2(lo.x + Px(42), cy - ImGui::GetFontSize() * 0.5f), kUiText, title);
+    }
+    dl->AddLine(ImVec2(lo.x + Px(14), lo.y + Px(44)), ImVec2(hi.x - Px(14), lo.y + Px(44)), Col(kUiLine), Px(1));
+    return lo.y + Px(44);
+}
+
+enum Look { kAction, kPlain, kQuiet };
+
+static bool UiButton(const char* idText, ImVec2 pos, ImVec2 size, Look look, bool enabled = true, int icon = -1, const char* display = nullptr) {
+    ImGui::SetCursorScreenPos(pos);
+    const ImGuiID id = ImGui::GetID(idText);
+    ImGui::BeginDisabled(!enabled);
+    const bool clicked = ImGui::InvisibleButton(idText, size);
+    const bool hot = ImGui::IsItemHovered(), down = ImGui::IsItemActive();
+    ImGui::EndDisabled();
+    const float h = Anim(id, hot ? 1.0f : 0.0f), d = Anim(id + 1, down ? 1.0f : 0.0f, 24.0f);
+    const float a = 0.4f + 0.6f * Anim(id + 2, enabled ? 1.0f : 0.0f, 10.0f);
+    ImU32 bg = 0, fg = kUiText;
+    switch (look) {
+    case kAction: bg = Mix(kUiAction, kUiActionHover, h); fg = kUiActionText; break;
+    case kPlain:  bg = Mix(kUiRow, kUiRowHover, h); break;
+    default:      fg = Mix(kUiTextDim, kUiText, h); break;
+    }
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float in = d * Px(1);
+    if (look != kQuiet) dl->AddRectFilled(pos + ImVec2(in, in), pos + size - ImVec2(in, in), Col(Fade(bg, a)), Px(8));
+    std::string visible;
+    if (display) visible = display;
+    else {
+        const char* end = idText;
+        while (*end && !(end[0] == '#' && end[1] == '#')) ++end;
+        visible.assign(idText, end);
+    }
+    UseFont f(g_gui.bold);
+    const float iw = icon >= 0 ? Px(20) : 0.0f;
+    visible = Fit(std::move(visible), size.x - iw - Px(8), false);
+    const ImVec2 ts = ImGui::CalcTextSize(visible.c_str());
+    const ImVec2 at(pos.x + (size.x - ts.x - iw) * 0.5f, pos.y + (size.y - ts.y) * 0.5f);
+    if (icon >= 0) DrawIcon(Icon(icon), ImVec2(at.x + Px(6), pos.y + size.y * 0.5f), Px(6), Col(Fade(fg, a)));
+    dl->AddText(ImVec2(at.x + iw, at.y), Col(Fade(fg, a)), visible.c_str());
+    return clicked && enabled;
+}
+
+static bool UiRow(const GuiCommand& c, ImVec2 pos, ImVec2 size, bool picked, bool enabled) {
+    ImGui::SetCursorScreenPos(pos);
+    const ImGuiID id = ImGui::GetID(c.id);
+    const bool clicked = ImGui::InvisibleButton(c.id, size);
+    const float h = Anim(id, ImGui::IsItemHovered() ? 1.0f : 0.0f), on = Anim(id + 1, picked ? 1.0f : 0.0f);
+    const float a = enabled ? 1.0f : 0.45f;
+    DrawIcon(c.icon, ImVec2(pos.x + Px(22), pos.y + size.y * 0.5f), Px(7), Col(Fade(Mix(Mix(kUiTextFaint, kUiTextDim, h), kUiAccent, on), a)));
+    Label(ImVec2(pos.x + Px(44), pos.y + (size.y - ImGui::GetFontSize()) * 0.5f), Fade(Mix(Mix(kUiTextDim, kUiTextBody, h), kUiText, on), a), Fit(T(c.label), size.x - Px(52), false).c_str());
+    return clicked;
+}
+
+static ImU32 LineColour(const char* b, const char* e) {
+    auto starts = [&](const char* p) { const size_t n = strlen(p); return size_t(e - b) >= n && !strncmp(b, p, n); };
+    if (starts("[!]") || starts("[finished")) return kUiWarn;
+    if (starts("[+]") || starts("[done]")) return kUiGreen;
+    if (starts("[i]") || starts("> ")) return kUiAccent;
+    return kUiTextBody;
+}
+
+static float DrawQuestion(ImVec2 at, float width) {
     Gui& g = g_gui;
-    RECT r; GetClientRect(wnd, &r);
-    const int W = r.right, H = r.bottom, m = 12, bh = 34;
-    MoveWindow(g.light, m, m, 18, 18, TRUE);
-    MoveWindow(g.lightText, m + 28, m - 2, W - 2 * m - 28 - 190, 40, TRUE);   // 190: the watermark
-    int x = m; const int y = m + 46;
-    const int widths[] = { 90, 80, 80, 80, 90 };
-    for (int i = 0; i < 5; ++i) { MoveWindow(g.buttons[i], x, y, widths[i], bh, TRUE); x += widths[i] + 6; }
-    MoveWindow(GetDlgItem(wnd, kIdDiscord), x + 12, y + 7, 170, 20, TRUE);
-    MoveWindow(GetDlgItem(wnd, kIdLogs), W - m - 100, y, 100, bh, TRUE);
-    MoveWindow(GetDlgItem(wnd, kIdSettings), W - m - 100 - 6 - 110, y, 110, bh, TRUE);
-    const int qy = H - m - bh;
-    MoveWindow(g.prompt, m, qy + 7, W - 2 * m - 190, 24, TRUE);
-    MoveWindow(g.yes, W - m - 180, qy, 85, bh, TRUE);
-    MoveWindow(g.no, W - m - 90, qy, 90, bh, TRUE);
-    MoveWindow(g.out, m, y + bh + 10, W - 2 * m, qy - (y + bh + 10) - 8, TRUE);
+    {
+        UseFont f(g.bold);
+        Label(at, kUiText, Fit(g.question, width, false).c_str());
+        at.y += ImGui::GetFontSize() + Px(10);
+    }
+    const float bw = (width - Px(10)) * 0.5f, bh = Px(42);
+    if (UiButton("Yes", at, ImVec2(bw, bh), kAction, true, kIcoCheck, T(LocaleKey::Yes))) g.action = kActYes;
+    if (UiButton("No", ImVec2(at.x + bw + Px(10), at.y), ImVec2(bw, bh), kPlain, true, -1, T(LocaleKey::No))) g.action = kActNo;
+    return at.y + bh;
+}
+
+static bool CommandEnabled(Action a) {
+    const Gui& g = g_gui;
+    const bool idle = g.running.empty();
+    if (a == kActStatus) return idle;                        // changes nothing
+    if (a == kActUninstall) return idle && !g.gameUp && g.hasLeftovers;   // only with something to undo
+    return idle && !g.gameUp;
+}
+
+static void ShowPage(int page) {
+    Gui& g = g_gui;
+    if (g.page == page) return;
+    g.page = page; g.pageSince = Seconds();
+    g.jumpToEnd = page == 1;
+    if (page == 2) { g.pluginsAt = 0; g.plugOpen.clear(); g.plugScroll = 0; }
+}
+
+// A 34 x 18 switch with its top-left at lo; on is 0..1.
+static void DrawSwitch(ImVec2 lo, float on) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float w = Px(34), h = Px(18);
+    dl->AddRectFilled(lo, lo + ImVec2(w, h), Col(Mix(IM_COL32(52, 52, 58, 255), kUiAccent, on)), h * 0.5f);
+    dl->AddCircleFilled(ImVec2(lo.x + h * 0.5f + (w - h) * on, lo.y + h * 0.5f), h * 0.5f - Px(3),
+                        Col(Mix(kUiTextBody, IM_COL32(14, 14, 16, 255), on)), 20);
+}
+
+static void DrawSidebar(float H) {
+    Gui& g = g_gui;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float w = Px(kUiSideW);
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(w, H), Col(kUiSide));
+    dl->AddLine(ImVec2(w, 0), ImVec2(w, H), Col(kUiLine), Px(1));
+    auto nav = [&](const char* id, Icon icon, float cy, bool active) {
+        const float s = Px(40);
+        const ImVec2 p(w * 0.5f - s * 0.5f, cy - s * 0.5f);
+        ImGui::SetCursorScreenPos(p);
+        const bool clicked = ImGui::InvisibleButton(id, ImVec2(s, s));
+        const ImGuiID key = ImGui::GetID(id);
+        const float h = Anim(key, ImGui::IsItemHovered() ? 1.0f : 0.0f), on = Anim(key + 1, active ? 1.0f : 0.0f);
+        dl->AddRectFilled(p, p + ImVec2(s, s), Col(kUiRow, (std::max)(on, h * 0.6f)), Px(10));
+        dl->AddRectFilled(ImVec2(0, cy - Px(10)), ImVec2(Px(3), cy + Px(10)), Col(kUiAccent, on), Px(2));
+        DrawIcon(icon, ImVec2(w * 0.5f, cy), Px(8), Col(Mix(Mix(kUiTextDim, kUiTextBody, h), kUiAccent, on)));
+        return clicked;
+    };
+    if (nav("##home", kIcoHome, H * 0.5f - Px(52), g.page == 0)) ShowPage(0);
+    if (nav("##plugins", kIcoMods, H * 0.5f, g.page == 2)) ShowPage(2);
+    if (nav("##output", kIcoOutput, H * 0.5f + Px(52), g.page == 1)) ShowPage(1);
+}
+
+static void Tip(const char* text);
+static void DrawLanguage(ImVec2 at, ImVec2 size);
+
+static void DrawControls(float W) {
+    Gui& g = g_gui;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float s = Px(28), y = Px(9);
+    const float sx = W - Px(10) - 4 * s - Px(8), tw = Px(100), tx = sx - Px(8) - tw;
+    const float languageW = Px(104), languageX = tx - Px(8) - languageW;
+    g.controlsX = languageX - Px(4);
+    DrawLanguage(ImVec2(languageX, y), ImVec2(languageW, s));
+    {   // Discord status toggle: the Discord plugin's `disabled` marker; the next Play uses it.
+        const ImVec2 lo(tx, y);
+        ImGui::SetCursorScreenPos(lo);
+        if (ImGui::InvisibleButton("##discord", ImVec2(tw, s))) g.action = kActDiscord;
+        const ImGuiID id = ImGui::GetID("##discord");
+        const float h = Anim(id, ImGui::IsItemHovered() ? 1.0f : 0.0f), on = Anim(id + 1, g.discord ? 1.0f : 0.0f);
+        Tip(T(LocaleKey::DiscordHint));
+        Label(ImVec2(lo.x, y + (s - ImGui::GetFontSize()) * 0.5f), Mix(kUiTextDim, kUiText, (std::max)(h, on)), "Discord");
+        DrawSwitch(ImVec2(lo.x + tw - Px(34), y + (s - Px(18)) * 0.5f), on);
+    }
+    for (int i = 0; i < 2; ++i) {
+        const char* id = i ? "##logs" : "##settings";
+        const ImVec2 p(sx + i * s, y);
+        ImGui::SetCursorScreenPos(p);
+        if (ImGui::InvisibleButton(id, ImVec2(s, s))) g.action = i ? kActLogs : kActSettings;
+        const float h = Anim(ImGui::GetID(id), ImGui::IsItemHovered() ? 1.0f : 0.0f);
+        Tip(T(i ? LocaleKey::LogsFolder : LocaleKey::Settings));
+        dl->AddRectFilled(p, p + ImVec2(s, s), Col(kUiRow, h), Px(6));
+        DrawIcon(i ? kIcoFolder : kIcoSettings, p + ImVec2(s, s) * 0.5f, Px(6), Col(Mix(kUiTextDim, kUiText, h)));
+    }
+    for (int i = 0; i < 2; ++i) {
+        const char* id = i ? "##close" : "##minimize";
+        const ImVec2 p(W - Px(10) - 2 * s + i * s, y);
+        ImGui::SetCursorScreenPos(p);
+        if (ImGui::InvisibleButton(id, ImVec2(s, s))) g.action = i ? kActClose : kActMinimize;
+        const float h = Anim(ImGui::GetID(id), ImGui::IsItemHovered() ? 1.0f : 0.0f);
+        dl->AddRectFilled(p, p + ImVec2(s, s), Col(i ? kUiRed : kUiRow, h), Px(6));
+        const ImVec2 c = p + ImVec2(s, s) * 0.5f;
+        const ImU32 ic = Col(Mix(kUiTextBody, kUiText, h));
+        const float r = Px(5);
+        if (i) {
+            dl->AddLine(c - ImVec2(r, r), c + ImVec2(r, r), ic, Px(1.4f));
+            dl->AddLine(c + ImVec2(-r, r), c + ImVec2(r, -r), ic, Px(1.4f));
+        } else {
+            dl->AddLine(c - ImVec2(r, 0), c + ImVec2(r, 0), ic, Px(1.4f));
+        }
+    }
+}
+
+static void DrawHome(float x0, float y0, float x1) {
+    Gui& g = g_gui;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float gap = Px(kUiGap), lw = std::floor((x1 - x0 - gap) * 0.52f), rx = x0 + lw + gap;
+    const float bannerH = Px(64), sBot = y0 + Px(44) + Px(14) + bannerH + Px(14);
+    const float aTop = sBot + gap, aBot = aTop + Px(44) + Px(14) + Px(42) + Px(14);
+
+    const float y = UiCard(ImVec2(x0, y0), ImVec2(x0 + lw, aBot), kIcoPad, T(LocaleKey::Launcher)) + Px(10);
+    const float rh = Px(36), step = Px(40), rowX = x0 + Px(12), rowW = lw - Px(24);
+    const float hy = Anim(ImGui::GetID("##pick"), y + float(g.sel) * step, 20.0f);
+    dl->AddRectFilled(ImVec2(rowX, hy), ImVec2(rowX + rowW, hy + rh), Col(kUiRow), Px(8));
+    for (int i = 0; i < kGuiCommandCount; ++i) {
+        const GuiCommand& c = kGuiCommands[i];
+        const bool on = CommandEnabled(c.act);
+        if (UiRow(c, ImVec2(rowX, y + float(i) * step), ImVec2(rowW, rh), g.sel == i, on)) g.sel = i;
+        if (on && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) g.action = c.act;
+    }
+
+    const float by = UiCard(ImVec2(rx, y0), ImVec2(x1, sBot), kIcoShield, T(LocaleKey::StatusHeading)) + Px(14);
+    {
+        const ImVec2 lo(rx + Px(14), by), hi(x1 - Px(14), by + bannerH);
+        const int v0 = dl->VtxBuffer.Size;
+        dl->AddRectFilled(lo, hi, Col(IM_COL32_WHITE), Px(8));
+        ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, lo, ImVec2(hi.x, lo.y), kUiBannerFrom, kUiBannerTo);
+        const float fs = ImGui::GetFontSize();
+        { UseFont f(g.bold); Label(ImVec2(lo.x + Px(14), lo.y + Px(13)), kUiText, "Star Citizen"); }
+        Label(ImVec2(lo.x + Px(14), lo.y + Px(16) + fs), kUiTextBody, Fit(g.lightTitle, hi.x - lo.x - Px(28), false).c_str());
+        ImGui::SetCursorScreenPos(lo);
+        ImGui::InvisibleButton("##banner", hi - lo);
+        Tip(g.lightDetail.c_str());
+    }
+
+    const float bw = x1 - rx - Px(28);
+    std::string title = T(LocaleKey::Actions);
+    if (!g.question.empty()) { UseFont f(g.bold); title = Fit(g.question, bw - Px(28), false); }
+    const float ay = UiCard(ImVec2(rx, aTop), ImVec2(x1, aBot), kIcoBolt, title.c_str()) + Px(14);
+    if (!g.question.empty()) {
+        const float hw = (bw - Px(10)) * 0.5f;
+        if (UiButton("Yes", ImVec2(rx + Px(14), ay), ImVec2(hw, Px(42)), kAction, true, kIcoCheck, T(LocaleKey::Yes))) g.action = kActYes;
+        if (UiButton("No", ImVec2(rx + Px(14) + hw + Px(10), ay), ImVec2(hw, Px(42)), kPlain, true, -1, T(LocaleKey::No))) g.action = kActNo;
+    } else if (!g.running.empty()) {
+        const std::string label = "Running " + Narrow(g.running) + "##act";
+        const std::string display = F(LocaleKey::Running, {{"command", Narrow(g.running)}});
+        UiButton(label.c_str(), ImVec2(rx + Px(14), ay), ImVec2(bw, Px(42)), kAction, false, -1, display.c_str());
+        UiSpinner(ImVec2(rx + Px(34), ay + Px(21)), Px(7), Px(2.0f), kUiActionText);
+    } else {
+        const GuiCommand& c = kGuiCommands[g.sel];
+        const std::string label = std::string(c.id) + "##act";
+        if (UiButton(label.c_str(), ImVec2(rx + Px(14), ay), ImVec2(bw, Px(42)), kAction, CommandEnabled(c.act), c.icon, T(c.label))) g.action = c.act;
+    }
+}
+
+static void Tip(const char* text) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(10), Px(6)));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, Px(6));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, kUiCard);
+    ImGui::PushStyleColor(ImGuiCol_Border, kUiLine);
+    ImGui::SetTooltip("%s", text);
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+}
+
+static bool SelectLanguage(sco::launcher::locale::Language language) {
+    Gui& g = g_gui;
+    if (!g.running.empty() || g.gameUp) return false;
+    if (!sco::launcher::locale::SaveLanguage(g.here + L"\\sc-offline.ini", language)) {
+        g.note = T(LocaleKey::LanguageWriteError);
+        g.noteAt = Seconds();
+        return false;
+    }
+    g.locale.Select(language);
+    RefreshLightText();
+    g.note = T(LocaleKey::LanguageSaved);
+    g.noteAt = Seconds();
+    RefreshWindowTitle();
+    return true;
+}
+
+static void DrawLanguage(ImVec2 at, ImVec2 size) {
+    using sco::launcher::locale::Language;
+    Gui& g = g_gui;
+    const Language choices[] = {Language::English, Language::Russian, Language::Auto};
+    const LocaleKey labels[] = {LocaleKey::LanguageEnglish, LocaleKey::LanguageRussian, LocaleKey::LanguageAuto};
+    const char* ids[] = {"###language-en", "###language-ru", "###language-auto"};
+    int current = 0;
+    for (int i = 0; i < 3; ++i) if (g.locale.Choice() == choices[i]) current = i;
+    const bool editable = g.running.empty() && !g.gameUp;
+    ImGui::SetCursorScreenPos(at);
+    ImGui::SetNextItemWidth(size.x);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Px(8), (size.y - ImGui::GetFontSize()) * 0.5f));
+    ImGui::BeginDisabled(!editable);
+    if (ImGui::BeginCombo("##language", T(labels[current]))) {
+        for (int i = 0; i < 3; ++i) {
+            const std::string label = std::string(T(labels[i])) + ids[i];
+            if (ImGui::Selectable(label.c_str(), current == i)) SelectLanguage(choices[i]);
+            if (current == i) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    ImGui::PopStyleVar();
+    if (!editable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", T(LocaleKey::LanguageBusy));
+    else if (g.locale.RequestsRussian() && !g.locale.RussianLoaded()) Tip(T(LocaleKey::LanguageMissing));
+    else if (g.locale.RequestsRussian() && !g.locale.RussianActive()) Tip(T(LocaleKey::LanguageGlyphs));
+    else {
+        const std::string hint = std::string(T(LocaleKey::Language)) + ": " + T(LocaleKey::LanguageHint);
+        Tip(hint.c_str());
+    }
+}
+
+static float PluginsSlider(const char* id, float left, float top, float bottom, float trackX, float contentH, float step) {
+    Gui& g = g_gui;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float viewH = bottom - top;
+    const float maxScroll = (std::max)(0.0f, contentH - viewH);
+    if (ImGui::IsMouseHoveringRect(ImVec2(left, top), ImVec2(trackX + Px(8), bottom)) && ImGui::GetIO().MouseWheel != 0.0f)
+        g.plugScroll -= ImGui::GetIO().MouseWheel * step;
+    if (maxScroll > 0) {
+        const float thumbH = (std::max)(Px(28), viewH * viewH / contentH);
+        ImGui::SetCursorScreenPos(ImVec2(trackX - Px(6), top));
+        ImGui::InvisibleButton(id, ImVec2(Px(16), viewH));
+        const bool hot = ImGui::IsItemHovered(), drag = ImGui::IsItemActive();
+        if (drag) g.plugScroll = (ImGui::GetIO().MousePos.y - top - thumbH * 0.5f) / (viewH - thumbH) * maxScroll;
+        g.plugScroll = (std::min)((std::max)(g.plugScroll, 0.0f), maxScroll);
+        const float h = Anim(ImGui::GetID(id), hot || drag ? 1.0f : 0.0f);
+        const float ty = top + (viewH - thumbH) * (g.plugScroll / maxScroll);
+        dl->AddRectFilled(ImVec2(trackX, top), ImVec2(trackX + Px(4), bottom), Col(kUiRow), Px(2));
+        dl->AddRectFilled(ImVec2(trackX, ty), ImVec2(trackX + Px(4), ty + thumbH), Col(Mix(kUiTextFaint, kUiAccent, h)), Px(2));
+    } else {
+        g.plugScroll = 0;
+    }
+    return Anim(ImGui::GetID("##plugscroll"), g.plugScroll, 22.0f);
+}
+
+// --- Plugins page: data\plugins\<id>\plugin.ini ----------------------------------------------------
+// The launcher reads what the host (sco-core) reads: each data\plugins\<folder>\plugin.ini, whose id,
+// name, version, author and [settings] section are described in sco-core's sdk/docs/plugin-ini.md.
+// A plugin is off when its folder holds an entry named `disabled`; the host checks for it at start.
+// A plugin's [settings] values live in its own database, data\storage\<id>.db, table sco_kv, key
+// `sco.settings.<name>`, value `<type>:<value>` (sco-core docs/plugins.md, "Values").
+
+static std::string TrimA(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) ++a;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) --b;
+    return s.substr(a, b - a);
+}
+
+// `;` or `#` starts a comment at the start of a line or after a space or tab, outside double quotes.
+static std::string StripIniComment(const std::string& s) {
+    bool quoted = false;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const char c = s[i];
+        if (c == '"') quoted = !quoted;
+        else if (!quoted && (c == ';' || c == '#') && (i == 0 || s[i - 1] == ' ' || s[i - 1] == '\t')) return s.substr(0, i);
+    }
+    return s;
+}
+
+// The next bare word or "quoted text" of a [settings] line. A bare word may hold a (...) group, as in
+// `enum(a,b,c)`.
+static bool NextToken(const std::string& s, size_t& i, std::string& tok, bool& quoted) {
+    while (i < s.size() && (s[i] == ' ' || s[i] == '\t')) ++i;
+    if (i >= s.size()) return false;
+    quoted = s[i] == '"';
+    if (quoted) {
+        const size_t e = s.find('"', i + 1);
+        if (e == std::string::npos) return false;
+        tok = s.substr(i + 1, e - i - 1);
+        i = e + 1;
+        return true;
+    }
+    const size_t b = i;
+    bool paren = false;
+    while (i < s.size() && (paren || (s[i] != ' ' && s[i] != '\t'))) {
+        if (s[i] == '(') paren = true;
+        else if (s[i] == ')') paren = false;
+        ++i;
+    }
+    tok = s.substr(b, i - b);
+    return true;
+}
+
+// [+-]digits[.digits][(e|E)[+-]digits]: the float grammar the host accepts.
+static bool PlainDecimal(const std::string& s) {
+    size_t i = 0;
+    auto digits = [&]() { const size_t from = i; while (i < s.size() && s[i] >= '0' && s[i] <= '9') ++i; return i > from; };
+    if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
+    if (!digits()) return false;
+    if (i < s.size() && s[i] == '.') { ++i; if (!digits()) return false; }
+    if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+        ++i;
+        if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
+        if (!digits()) return false;
+    }
+    return i == s.size();
+}
+
+static std::string FloatText(double v) {
+    char b[40];
+    std::snprintf(b, sizeof(b), "%.17g", v);   // what the host stores
+    return b;
+}
+
+// The value of a setting that has no `default`: 0 (or the nearest bound), false, "", the first choice.
+static std::string ZeroText(const PluginSetting& s) {
+    if (s.type == "bool") return "false";
+    if (s.type == "int") {
+        long long v = 0;
+        if (s.hasMin && v < s.minI) v = s.minI;
+        if (s.hasMax && v > s.maxI) v = s.maxI;
+        return std::to_string(v);
+    }
+    if (s.type == "float") {
+        double v = 0;
+        if (s.hasMin && v < s.minF) v = s.minF;
+        if (s.hasMax && v > s.maxF) v = s.maxF;
+        return FloatText(v);
+    }
+    if (s.type == "enum" && !s.choices.empty()) return s.choices[0];
+    return "";
+}
+
+// Checks text against the declaration (type, range, choices) with the host's rules, and gives the text
+// the host would store. On failure `why` says what is wrong.
+static bool CanonSetting(const PluginSetting& s, const std::string& text, std::string& out, std::string& why) {
+    if (s.type == "bool") {
+        if (text != "true" && text != "false") { why = T(LocaleKey::BoolExpected); return false; }
+        out = text;
+        return true;
+    }
+    if (s.type == "int") {
+        size_t i = 0;
+        bool neg = false;
+        if (i < text.size() && (text[i] == '+' || text[i] == '-')) { neg = text[i] == '-'; ++i; }
+        if (i == text.size() || text.size() - i > 18) { why = T(LocaleKey::IntegerExpected); return false; }
+        long long v = 0;
+        for (; i < text.size(); ++i) {
+            if (text[i] < '0' || text[i] > '9') { why = T(LocaleKey::IntegerExpected); return false; }
+            v = v * 10 + (text[i] - '0');
+        }
+        if (neg) v = -v;
+        if (s.hasMin && v < s.minI) { why = F(LocaleKey::AtLeast, {{"number", std::to_string(s.minI)}}); return false; }
+        if (s.hasMax && v > s.maxI) { why = F(LocaleKey::AtMost, {{"number", std::to_string(s.maxI)}}); return false; }
+        out = std::to_string(v);
+        return true;
+    }
+    if (s.type == "float") {
+        if (text.size() > 64 || !PlainDecimal(text)) { why = T(LocaleKey::NumberExpected); return false; }
+        const double v = std::strtod(text.c_str(), nullptr);
+        if (!std::isfinite(v)) { why = T(LocaleKey::FiniteExpected); return false; }
+        if (s.hasMin && v < s.minF) { why = F(LocaleKey::AtLeast, {{"number", FloatText(s.minF)}}); return false; }
+        if (s.hasMax && v > s.maxF) { why = F(LocaleKey::AtMost, {{"number", FloatText(s.maxF)}}); return false; }
+        out = FloatText(v);
+        return true;
+    }
+    if (s.type == "string") {
+        if (text.size() > 255) { why = T(LocaleKey::StringLimit); return false; }
+        for (const char c : text) if (c < 0x20 || c > 0x7e) { why = T(LocaleKey::AsciiExpected); return false; }
+        out = text;
+        return true;
+    }
+    for (const std::string& c : s.choices) if (c == text) { out = text; return true; }
+    why = T(LocaleKey::ChoiceExpected);
+    return false;
+}
+
+static std::string SettingHint(const PluginSetting& s) {
+    std::string h = s.type;
+    if (s.type == "enum") {
+        h.clear();
+        for (size_t i = 0; i < s.choices.size(); ++i) h += (i ? ", " : "") + s.choices[i];
+        h = F(LocaleKey::OneOf, {{"choices", h}});
+    } else if (s.hasMin || s.hasMax) {
+        const bool f = s.type == "float";
+        if (s.hasMin) h += F(LocaleKey::MinHint, {{"number", f ? FloatText(s.minF) : std::to_string(s.minI)}});
+        if (s.hasMax) h += F(LocaleKey::MaxHint, {{"number", f ? FloatText(s.maxF) : std::to_string(s.maxI)}});
+    }
+    return h;
+}
+
+// `name = type [default V] [min N] [max N] [label "text"] [help "text"]`. False when the line has
+// something this reader doesn't understand (the host would refuse the whole plugin for it).
+static bool ParseSettingLine(const std::string& name, const std::string& rhs, PluginEntry& p) {
+    PluginSetting s;
+    s.name = name;
+    size_t i = 0;
+    std::string tok;
+    bool quoted = false;
+    if (!NextToken(rhs, i, tok, quoted) || quoted) return false;
+    const size_t par = tok.find('(');
+    s.type = tok.substr(0, par);
+    if (par != std::string::npos) {
+        if (tok.back() != ')') return false;
+        const std::string list = tok.substr(par + 1, tok.size() - par - 2);
+        size_t a = 0;
+        while (a <= list.size()) {
+            size_t b = list.find(',', a);
+            if (b == std::string::npos) b = list.size();
+            const std::string c = TrimA(list.substr(a, b - a));
+            if (!c.empty()) s.choices.push_back(c);
+            a = b + 1;
+        }
+    }
+    if (s.type != "bool" && s.type != "int" && s.type != "float" && s.type != "string" && s.type != "enum") return false;
+    if (s.type == "enum" ? s.choices.empty() : par != std::string::npos) return false;
+    std::string key, val;
+    while (NextToken(rhs, i, key, quoted)) {
+        if (quoted || !NextToken(rhs, i, val, quoted)) return false;
+        if (key == "default") s.def = val;
+        else if (key == "label") s.label = val;
+        else if (key == "help") s.help = val;
+        else if ((key == "min" || key == "max") && (s.type == "int" || s.type == "float")) {
+            const bool lo = key == "min";
+            if (s.type == "int") { (lo ? s.minI : s.maxI) = std::strtoll(val.c_str(), nullptr, 10); }
+            else { (lo ? s.minF : s.maxF) = std::strtod(val.c_str(), nullptr); }
+            (lo ? s.hasMin : s.hasMax) = true;
+        } else return false;
+    }
+    std::string canon, why;
+    s.value = !s.def.empty() && CanonSetting(s, s.def, canon, why) ? canon : ZeroText(s);
+    if (s.label.empty()) s.label = s.name;
+    std::snprintf(s.edit, sizeof(s.edit), "%s", s.value.c_str());
+    p.settings.push_back(std::move(s));
+    return true;
+}
+
+static void ParsePluginIni(std::string text, PluginEntry& p) {
+    if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) text.erase(0, 3);
+    p.id = Narrow(p.folder);
+    p.name = p.id;
+    bool inSettings = false, otherSection = false;
+    size_t a = 0;
+    while (a < text.size()) {
+        size_t b = text.find('\n', a);
+        if (b == std::string::npos) b = text.size();
+        const std::string line = TrimA(StripIniComment(text.substr(a, b - a)));
+        a = b + 1;
+        if (line.empty()) continue;
+        if (line[0] == '[') { inSettings = line == "[settings]"; otherSection = !inSettings; continue; }
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string key = TrimA(line.substr(0, eq)), value = TrimA(line.substr(eq + 1));
+        if (inSettings) {
+            if (p.settings.size() >= 32 || !ParseSettingLine(key, value, p)) p.settingsBad = true;
+        } else if (!otherSection) {
+            if (key == "name" && !value.empty()) p.name = value;
+            else if (key == "version") p.version = value;
+            else if (key == "author") p.author = value;
+            else if (key == "description") p.about = value;   // not a host key; shown when a plugin adds one
+            else if (key == "kind") p.kind = value;
+        }
+    }
+}
+
+static sqlite3* OpenPluginDb(const wstring& db, int flags) {
+    sqlite3* h = nullptr;
+    if (sqlite3_open_v2(Narrow(db).c_str(), &h, flags, nullptr) != SQLITE_OK) { if (h) sqlite3_close(h); return nullptr; }
+    sqlite3_busy_timeout(h, 2000);
+    return h;
+}
+
+static wstring PluginDbPath(const wstring& here, const wstring& folder) { return here + L"\\data\\storage\\" + folder + L".db"; }
+
+// Reads each setting's kept value, if the plugin's database has one that still fits its declaration.
+static void LoadKept(const wstring& here, PluginEntry& p) {
+    if (p.settings.empty()) return;
+    const wstring path = PluginDbPath(here, p.folder);
+    if (!IsFile(path)) return;
+    sqlite3* db = OpenPluginDb(path, SQLITE_OPEN_READONLY);
+    if (!db) db = OpenPluginDb(path, SQLITE_OPEN_READWRITE);
+    if (!db) return;
+    for (PluginSetting& s : p.settings) {
+        sqlite3_stmt* st = nullptr;
+        if (sqlite3_prepare_v2(db, "SELECT value FROM sco_kv WHERE key = ?1", -1, &st, nullptr) != SQLITE_OK) break;
+        const std::string key = "sco.settings." + s.name;
+        sqlite3_bind_text(st, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(st) == SQLITE_ROW) {
+            const char* v = static_cast<const char*>(sqlite3_column_blob(st, 0));
+            const std::string text(v ? v : "", v ? size_t(sqlite3_column_bytes(st, 0)) : 0);
+            const size_t colon = text.find(':');
+            std::string canon, why;
+            if (colon != std::string::npos && text.compare(0, colon, s.type) == 0 && CanonSetting(s, text.substr(colon + 1), canon, why)) {
+                s.value = canon;
+                s.kept = true;
+                std::snprintf(s.edit, sizeof(s.edit), "%s", s.value.c_str());
+            }
+        }
+        sqlite3_finalize(st);
+    }
+    sqlite3_close(db);
+}
+
+static std::vector<PluginEntry> ReadPlugins(const wstring& here) {
+    const wstring dir = here + L"\\data\\plugins";
+    std::vector<PluginEntry> out;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
+        PluginEntry p;
+        p.folder = fd.cFileName;
+        std::string text;
+        if (!ReadAll(dir + L"\\" + p.folder + L"\\plugin.ini", text)) continue;   // the host skips a folder without one
+        ParsePluginIni(text, p);
+        p.disabled = GetFileAttributesW((dir + L"\\" + p.folder + L"\\disabled").c_str()) != INVALID_FILE_ATTRIBUTES;
+        LoadKept(here, p);
+        out.push_back(std::move(p));
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    std::sort(out.begin(), out.end(), [](const PluginEntry& x, const PluginEntry& y) { return _stricmp(x.name.c_str(), y.name.c_str()) < 0; });
+    return out;
+}
+
+// Creates or removes the `disabled` marker; the host looks for any entry of that name at start.
+static bool SetPluginDisabled(const wstring& here, const wstring& folder, bool disable) {
+    const wstring marker = here + L"\\data\\plugins\\" + folder + L"\\disabled";
+    const DWORD attr = GetFileAttributesW(marker.c_str());
+    const bool there = attr != INVALID_FILE_ATTRIBUTES;
+    if (disable == there) return true;
+    if (disable) {
+        HANDLE f = CreateFileW(marker.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f == INVALID_HANDLE_VALUE) return false;
+        CloseHandle(f);
+        return true;
+    }
+    return ((attr & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(marker.c_str()) : DeleteFileW(marker.c_str())) != 0;
+}
+
+// Writes the edited values (or, with reset, deletes the kept ones) into data\storage\<id>.db, the file
+// the host reads them from at start. Only called while the game is closed: the host keeps its values
+// in memory while it runs and would neither see the change nor announce settings.changed.
+static bool SavePluginSettings(const wstring& here, const PluginEntry& p, bool reset, std::string& err) {
+    std::vector<std::pair<std::string, std::string>> put;   // key, text
+    for (const PluginSetting& s : p.settings) {
+        const std::string key = "sco.settings." + s.name;
+        if (reset) { if (s.kept) put.emplace_back(key, std::string()); continue; }
+        std::string canon, why;
+        if (!CanonSetting(s, s.edit, canon, why)) { err = s.label + ": " + why; return false; }
+        if (canon != s.value) put.emplace_back(key, s.type + ":" + canon);
+    }
+    if (put.empty()) return true;
+    CreateDirectoryW((here + L"\\data").c_str(), nullptr);
+    CreateDirectoryW((here + L"\\data\\storage").c_str(), nullptr);
+    sqlite3* db = OpenPluginDb(PluginDbPath(here, p.folder), SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+    if (!db) { err = F(LocaleKey::StorageOpenError, {{"plugin", p.id}}); return false; }
+    bool ok = sqlite3_exec(db, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK &&
+              sqlite3_exec(db, "CREATE TABLE IF NOT EXISTS sco_kv(key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT ROWID",
+                           nullptr, nullptr, nullptr) == SQLITE_OK;
+    for (size_t i = 0; ok && i < put.size(); ++i) {
+        sqlite3_stmt* st = nullptr;
+        const char* sql = reset ? "DELETE FROM sco_kv WHERE key = ?1" : "INSERT OR REPLACE INTO sco_kv(key, value) VALUES(?1, ?2)";
+        ok = sqlite3_prepare_v2(db, sql, -1, &st, nullptr) == SQLITE_OK;
+        if (!ok) break;
+        sqlite3_bind_text(st, 1, put[i].first.c_str(), -1, SQLITE_TRANSIENT);
+        if (!reset) sqlite3_bind_blob(st, 2, put[i].second.data(), int(put[i].second.size()), SQLITE_TRANSIENT);
+        ok = sqlite3_step(st) == SQLITE_DONE;
+        sqlite3_finalize(st);
+    }
+    if (ok) ok = sqlite3_exec(db, "COMMIT", nullptr, nullptr, nullptr) == SQLITE_OK;
+    if (!ok) {
+        err = F(LocaleKey::StorageWriteError, {{"error", sqlite3_errmsg(db)}});
+        sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr);
+    }
+    sqlite3_close(db);
+    return ok;
+}
+
+static void PluginNote(const std::string& s) { g_gui.note = s; g_gui.noteAt = Seconds(); }
+static bool NoteLive() { return !g_gui.note.empty() && Seconds() - g_gui.noteAt < 10.0; }
+
+static void DrawPluginList(float x0, float y0, float x1, float y1) {
+    Gui& g = g_gui;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    UiCard(ImVec2(x0, y0), ImVec2(x1, y1), kIcoMods, T(LocaleKey::Plugins));
+    {
+        float tw;
+        { UseFont f(g.bold); tw = ImGui::CalcTextSize(T(LocaleKey::Plugins)).x; }
+        int on = 0;
+        for (const PluginEntry& p : g.plugins) on += !p.disabled;
+        const std::string count = std::to_string(on) + " / " + std::to_string(g.plugins.size());
+        Label(ImVec2(x0 + Px(42) + tw + Px(10), y0 + Px(22) - ImGui::GetFontSize() * 0.5f), kUiTextFaint, count.c_str());
+    }
+
+    const float fb = Px(28), sy = y0 + Px(8);
+    float headerRight = x1 - Px(12);
+    {
+        const ImVec2 at(headerRight - fb, sy);
+        ImGui::SetCursorScreenPos(at);
+        if (ImGui::InvisibleButton("##plugdir", ImVec2(fb, fb))) g.action = kActPluginsDir;
+        const float h = Anim(ImGui::GetID("##plugdir"), ImGui::IsItemHovered() ? 1.0f : 0.0f);
+        Tip(T(LocaleKey::PluginsFolder));
+        dl->AddRectFilled(at, at + ImVec2(fb, fb), Col(kUiRow, h), Px(6));
+        DrawIcon(kIcoFolder, at + ImVec2(fb, fb) * 0.5f, Px(6), Col(Mix(kUiTextDim, kUiText, h)));
+        headerRight = at.x - Px(8);
+    }
+    {
+        // Hot reload runs in the game (the sco.reload command); the launcher has no way to call it.
+        const float rw = (std::max)(Px(76), ImGui::CalcTextSize(T(LocaleKey::Reload)).x + Px(20));
+        if (UiButton("Reload##plug", ImVec2(headerRight - rw, sy), ImVec2(rw, fb), kPlain, true, -1, T(LocaleKey::Reload)))
+            PluginNote(T(LocaleKey::HotReloadNote));
+        Tip(T(LocaleKey::HotReloadHint));
+        headerRight -= rw + Px(8);
+    }
+    const float sw = Px(150);
+    const ImVec2 searchAt(headerRight - sw, sy);
+    ImGui::SetCursorScreenPos(searchAt);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Px(30), (fb - ImGui::GetFontSize()) * 0.5f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, Px(8));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, kUiRow);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kUiRowHover);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kUiRowHover);
+    ImGui::SetNextItemWidth(sw);
+    if (ImGui::InputTextWithHint("##plugsearch", T(LocaleKey::Search), g.plugSearch, sizeof(g.plugSearch))) g.plugScroll = 0;
+    const bool typing = ImGui::IsItemActive();
+    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar(2);
+    DrawIcon(kIcoSearch, ImVec2(searchAt.x + Px(15), sy + fb * 0.5f), Px(5.5f), Col(typing ? kUiAccent : kUiTextDim));
+
+    std::string needle = g.plugSearch;
+    for (char& c : needle) c = char(tolower(static_cast<unsigned char>(c)));
+    auto has = [&](std::string hay) {
+        if (needle.empty()) return true;
+        for (char& c : hay) c = char(tolower(static_cast<unsigned char>(c)));
+        return hay.find(needle) != std::string::npos;
+    };
+    float top = y0 + Px(44) + Px(10), bottom = y1 - Px(12);
+    const float left = x0 + Px(12), right = x1 - Px(30);
+
+    if (NoteLive()) {
+        const float nh = Px(36);
+        bottom -= nh + Px(6);
+        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(left + Px(2), bottom + Px(10)), Col(kUiTextDim), g.note.c_str(), nullptr, right - left);
+    }
+    if (!g.pluginsOn) {   // the host loads no plugin while plugins = off
+        const float bh = Px(40);
+        dl->AddRectFilled(ImVec2(left, top), ImVec2(right, top + bh), Col(kUiRow), Px(8));
+        Label(ImVec2(left + Px(14), top + (bh - ImGui::GetFontSize()) * 0.5f), kUiWarn,
+              Fit(T(LocaleKey::PluginsOff), right - left - Px(130), false).c_str());
+        if (UiButton("Turn on##plugson", ImVec2(right - Px(104), top + Px(5)), ImVec2(Px(96), bh - Px(10)), kAction, true, -1, T(LocaleKey::TurnOn))) g.action = kActPluginsOn;
+        top += bh + Px(8);
+    }
+
+    std::vector<int> shown;
+    for (int i = 0; i < int(g.plugins.size()); ++i) if (has(g.plugins[i].name + " " + g.plugins[i].id + " " + g.plugins[i].author)) shown.push_back(i);
+    if (shown.empty()) {
+        const float cy = (top + bottom) * 0.5f;
+        const char* text = T(g.plugins.empty() ? LocaleKey::NoPlugins : LocaleKey::NoMatches);
+        const ImVec2 ts = ImGui::CalcTextSize(text);
+        DrawIcon(g.plugins.empty() ? kIcoMods : kIcoSearch, ImVec2((x0 + x1) * 0.5f, cy - Px(30)), Px(11), Col(kUiTextFaint));
+        Label(ImVec2((x0 + x1) * 0.5f - ts.x * 0.5f, cy - ts.y * 0.5f), kUiTextDim, text);
+        if (g.plugins.empty()) {
+            const float bw = Px(150), bh = Px(34);
+            if (UiButton("Open folder##plugempty", ImVec2((x0 + x1) * 0.5f - bw * 0.5f, cy + Px(16)), ImVec2(bw, bh), kPlain, true, kIcoFolder, T(LocaleKey::OpenFolder)))
+                g.action = kActPluginsDir;
+        }
+        return;
+    }
+
+    const float rowH = Px(44), step = Px(50);
+    const float scroll = PluginsSlider("##pluginslider", left, top, bottom, x1 - Px(20), float(shown.size()) * step - (step - rowH), step);
+    ImGui::PushClipRect(ImVec2(left, top), ImVec2(right, bottom), true);
+    for (size_t k = 0; k < shown.size(); ++k) {
+        const float ry = top + float(k) * step - scroll;
+        if (ry + rowH < top || ry > bottom) continue;
+        PluginEntry& p = g.plugins[shown[k]];
+        const ImVec2 pos(left, ry), size(right - left, rowH);
+        ImGui::PushID(p.id.c_str());
+        ImGui::SetCursorScreenPos(pos);
+        ImGui::SetNextItemAllowOverlap();
+        if (ImGui::InvisibleButton("##plug", size)) {
+            if (SetPluginDisabled(g.here, p.folder, !p.disabled)) {
+                p.disabled = !p.disabled;
+                PluginNote(F(LocaleKey::PluginStateNote, {{"state", T(p.disabled ? LocaleKey::Off : LocaleKey::On)}, {"plugin", p.name}}));
+            } else {
+                PluginNote(F(LocaleKey::PluginDisabledError, {{"plugin", p.id}}));
+            }
+        }
+        const ImGuiID id = ImGui::GetID("##plug");
+        const float h = Anim(id, ImGui::IsItemHovered() ? 1.0f : 0.0f), on = Anim(id + 1, p.disabled ? 0.0f : 1.0f);
+        std::string tip = p.about;
+        if (!p.kind.empty()) tip += (tip.empty() ? "" : "\n") + F(LocaleKey::PluginKind, {{"kind", p.kind}});
+        if (!tip.empty()) Tip(tip.c_str());
+        dl->AddRectFilled(pos, pos + size, Col(Mix(kUiRow, kUiRowHover, h)), Px(8));
+        const float ty = ry + (rowH - ImGui::GetFontSize()) * 0.5f;
+        const float tgW = Px(34), tgH = Px(18), tgX = pos.x + size.x - Px(14) - tgW;
+        const bool gear = !p.settings.empty() || p.settingsBad;
+        const float gearX = tgX - Px(10) - Px(28), rx = (gear ? gearX : tgX) - Px(12);
+        float nameW;
+        {
+            UseFont f(g.bold);
+            const std::string name = Fit(p.name, size.x * 0.4f, false);
+            nameW = ImGui::CalcTextSize(name.c_str()).x;
+            Label(ImVec2(pos.x + Px(14), ty), Mix(kUiTextBody, kUiText, (std::max)(h, on)), name.c_str());
+        }
+        const std::string meta = (p.version.empty() ? "" : "v" + p.version) + (p.author.empty() ? "" : (p.version.empty() ? "" : "  ") + p.author);
+        const float mx = pos.x + Px(14) + nameW + Px(10);
+        if (!meta.empty()) Label(ImVec2(mx, ty), kUiTextDim, Fit(meta, (std::max)(Px(10), rx - mx), false).c_str());
+        DrawSwitch(ImVec2(tgX, ry + (rowH - tgH) * 0.5f), on);
+        if (gear) {
+            ImGui::SetCursorScreenPos(ImVec2(gearX, ry + (rowH - Px(28)) * 0.5f));
+            const bool open = ImGui::InvisibleButton("##gear", ImVec2(Px(28), Px(28)));
+            const float gh = Anim(ImGui::GetID("##gear"), ImGui::IsItemHovered() ? 1.0f : 0.0f);
+            Tip(T(LocaleKey::Settings));
+            DrawIcon(kIcoSettings, ImVec2(gearX + Px(14), ry + rowH * 0.5f), Px(6), Col(Mix(kUiTextDim, kUiText, gh)));
+            if (open) { g.plugOpen = p.id; g.plugScroll = 0; }
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopClipRect();
+}
+
+static void DrawPluginSettings(float x0, float y0, float x1, float y1, PluginEntry& p) {
+    Gui& g = g_gui;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const std::string title = Fit(F(LocaleKey::PluginSettings, {{"plugin", p.name}}), (x1 - x0) - Px(120), false);
+    UiCard(ImVec2(x0, y0), ImVec2(x1, y1), kIcoSettings, title.c_str());
+    if (UiButton("Back##plugback", ImVec2(x1 - Px(12) - Px(64), y0 + Px(9)), ImVec2(Px(64), Px(26)), kQuiet, true, -1, T(LocaleKey::Back))) {
+        g.plugOpen.clear(); g.plugScroll = 0; g.pluginsAt = 0;
+        return;
+    }
+    const float left = x0 + Px(12), right = x1 - Px(30), top = y0 + Px(44) + Px(10);
+    if (p.settingsBad || p.settings.empty()) {
+        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(left + Px(2), top + Px(4)), Col(kUiWarn),
+                    T(LocaleKey::SettingsBad), nullptr, right - left);
+        return;
+    }
+    // Edits are written while the game is closed: it reads the values once, at start.
+    const bool canEdit = g.running.empty() && !g.gameUp;
+    const float bw = Px(96), bh = Px(32), footY = y1 - Px(12) - bh, bottom = footY - Px(8);
+    const float rowH = Px(48), step = Px(54);
+    const float scroll = PluginsSlider("##setslider", left, top, bottom, x1 - Px(20), float(p.settings.size()) * step - (step - rowH), step);
+    bool dirty = false, anyKept = false;
+    ImGui::PushClipRect(ImVec2(left, top), ImVec2(right, bottom), true);
+    for (size_t k = 0; k < p.settings.size(); ++k) {
+        PluginSetting& s = p.settings[k];
+        dirty = dirty || std::strcmp(s.edit, s.value.c_str()) != 0;
+        anyKept = anyKept || s.kept;
+        const float ry = top + float(k) * step - scroll;
+        if (ry + rowH < top || ry > bottom) continue;
+        ImGui::PushID(int(k));
+        dl->AddRectFilled(ImVec2(left, ry), ImVec2(right, ry + rowH), Col(kUiRow), Px(8));
+        std::string canon, why;
+        const bool ok = CanonSetting(s, s.edit, canon, why);
+        const float wW = Px(170), wx = right - Px(14) - wW, textW = wx - left - Px(24);
+        {
+            UseFont f(g.bold);
+            Label(ImVec2(left + Px(14), ry + Px(8)), ok ? kUiText : kUiWarn, Fit(s.label, textW, false).c_str());
+        }
+        const std::string sub = ok ? (s.help.empty() ? SettingHint(s) : s.help) : why;
+        Label(ImVec2(left + Px(14), ry + rowH - Px(8) - ImGui::GetFontSize()), ok ? kUiTextDim : kUiWarn, Fit(sub, textW, false).c_str());
+        if (s.type == "bool") {
+            const bool on = !std::strcmp(s.edit, "true");
+            const ImVec2 at(right - Px(14) - Px(34), ry + (rowH - Px(18)) * 0.5f);
+            ImGui::SetCursorScreenPos(ImVec2(at.x, ry));
+            ImGui::BeginDisabled(!canEdit);
+            if (ImGui::InvisibleButton("##b", ImVec2(Px(34), rowH))) std::snprintf(s.edit, sizeof(s.edit), "%s", on ? "false" : "true");
+            ImGui::EndDisabled();
+            DrawSwitch(at, Anim(ImGui::GetID("##b"), on ? 1.0f : 0.0f));
+        } else {
+            ImGui::SetCursorScreenPos(ImVec2(wx, ry + (rowH - (ImGui::GetFontSize() + Px(12))) * 0.5f));
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(Px(10), Px(6)));
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, Px(8));
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, kUiBg);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kUiRowHover);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kUiRowHover);
+            ImGui::SetNextItemWidth(wW);
+            if (s.type == "enum") {
+                ImGui::BeginDisabled(!canEdit);
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(6), Px(6)));
+                if (ImGui::BeginCombo("##e", s.edit)) {
+                    for (const std::string& c : s.choices)
+                        if (ImGui::Selectable(c.c_str(), c == s.edit)) std::snprintf(s.edit, sizeof(s.edit), "%s", c.c_str());
+                    ImGui::EndCombo();
+                }
+                ImGui::PopStyleVar();
+                ImGui::EndDisabled();
+            } else {
+                ImGuiInputTextFlags flags = canEdit ? ImGuiInputTextFlags_None : ImGuiInputTextFlags_ReadOnly;
+                if (s.type != "string") flags |= ImGuiInputTextFlags_CharsNoBlank;
+                ImGui::InputText("##v", s.edit, sizeof(s.edit), flags);
+            }
+            ImGui::PopStyleColor(3);
+            ImGui::PopStyleVar(2);
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopClipRect();
+
+    std::string err;
+    if (UiButton("Save##plugsave", ImVec2(left, footY), ImVec2(bw, bh), kAction, canEdit && dirty, kIcoCheck, T(LocaleKey::Save))) {
+        if (SavePluginSettings(g.here, p, false, err)) PluginNote(T(LocaleKey::SettingsSaved));
+        else PluginNote(err);
+        g.plugins = ReadPlugins(g.here);   // p is gone after this; the edits come back from what was saved
+        return;
+    }
+    if (UiButton("Reset##plugreset", ImVec2(left + bw + Px(8), footY), ImVec2(bw, bh), kPlain, canEdit && anyKept, -1, T(LocaleKey::Reset))) {
+        if (SavePluginSettings(g.here, p, true, err)) PluginNote(T(LocaleKey::SettingsReset));
+        else PluginNote(err);
+        g.plugins = ReadPlugins(g.here);
+        return;
+    }
+    const float mx = left + 2 * bw + Px(20);
+    const std::string msg = !canEdit ? T(LocaleKey::CloseToEdit) : NoteLive() ? g.note : T(LocaleKey::AppliesNextStart);
+    Label(ImVec2(mx, footY + (bh - ImGui::GetFontSize()) * 0.5f), kUiTextDim, Fit(msg, right - mx, false).c_str());
+}
+
+static void DrawPlugins(float x0, float y0, float x1, float y1) {
+    Gui& g = g_gui;
+    if (g.plugOpen.empty() && (!g.pluginsAt || GetTickCount64() - g.pluginsAt > 3000)) {   // not while editing: that would drop the edits
+        g.plugins = ReadPlugins(g.here);
+        g.pluginsAt = GetTickCount64();
+    }
+    if (!g.plugOpen.empty()) {
+        for (PluginEntry& p : g.plugins) if (p.id == g.plugOpen) { DrawPluginSettings(x0, y0, x1, y1, p); return; }
+        g.plugOpen.clear();   // the plugin is gone
+    }
+    DrawPluginList(x0, y0, x1, y1);
+}
+
+static void DrawOutputPage(float x0, float y0, float x1, float y1) {
+    Gui& g = g_gui;
+    float y = UiCard(ImVec2(x0, y0), ImVec2(x1, y1), kIcoOutput, T(LocaleKey::Output)) + Px(12);
+    const float cw = (std::max)(Px(56), ImGui::CalcTextSize(T(LocaleKey::Copy)).x + Px(16));
+    if (UiButton("Copy", ImVec2(x1 - Px(12) - cw, y0 + Px(9)), ImVec2(cw, Px(26)), kQuiet, !g.log.empty(), -1, T(LocaleKey::Copy))) g.action = kActCopy;
+    if (!g.running.empty()) UiSpinner(ImVec2(x1 - Px(12) - cw - Px(10), y0 + Px(22)), Px(6), Px(1.8f), kUiAccent);
+    if (!g.question.empty()) y = DrawQuestion(ImVec2(x0 + Px(14), y), x1 - x0 - Px(28)) + Px(12);
+    ImGui::SetCursorScreenPos(ImVec2(x0 + Px(14), y));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(10)));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::ColorConvertU32ToFloat4(kUiSide));
+    if (ImGui::BeginChild("##log", ImVec2(x1 - x0 - Px(28), (std::max)(y1 - Px(14) - y, Px(40))), ImGuiChildFlags_AlwaysUseWindowPadding)) {
+        UseFont f(g.mono, 13.0f);
+        const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
+        ImGui::PushTextWrapPos(0.0f);
+        for (size_t i = 0; i < g.lines.size(); ++i) {
+            const char* b = g.log.data() + g.lines[i];
+            const char* e = g.log.data() + (i + 1 < g.lines.size() ? g.lines[i + 1] - 1 : g.log.size());
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(LineColour(b, e)));
+            ImGui::TextUnformatted(b, e);
+            ImGui::PopStyleColor();
+        }
+        ImGui::PopTextWrapPos();
+        if ((g.newOutput && atEnd) || g.jumpToEnd) { ImGui::SetScrollHereY(1.0f); g.jumpToEnd = false; }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+}
+
+static void DrawUi() {
+    Gui& g = g_gui;
+    const ImGuiIO& io = ImGui::GetIO();
+    const float W = io.DisplaySize.x, H = io.DisplaySize.y;
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::Begin("##sc-offline", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                 ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
+
+    if (!g.introDone) g.animating = true;
+    const float t = float(Seconds() - g.introStart);
+    const float card = Clamp01(t / 0.15f) * (1.0f - Clamp01(float((t - kIntroSpin) / (kIntroGrow * 0.5))));
+    if (card > 0.0f) {
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, card);
+        UiSpinner(ImVec2(W * 0.5f, H * 0.5f), Px(13), Px(2.4f), kUiAccent);
+        ImGui::PopStyleVar();
+        g.animating = true;
+    }
+
+    const float show = g.introDone ? Since(g.contentSince, kIntroFade) : 0.0f;
+    if (show > 0.0f) {
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, show);
+        DrawSidebar(H);
+        DrawControls(W);
+        const float pf = Since(g.pageSince, 0.22);
+        const float slide = (1.0f - show) * Px(8) + (1.0f - pf) * Px(6);
+        const float x0 = Px(kUiSideW) + Px(20), x1 = W - Px(kUiPad), y0 = Px(kUiTop) + slide, y1 = H - Px(kUiPad) + slide;
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, show * pf);
+        if (g.page == 0) DrawHome(x0, y0, x1);
+        else if (g.page == 2) DrawPlugins(x0, y0, x1, y1);
+        else DrawOutputPage(x0, y0, x1, y1);
+        ImGui::PopStyleVar();
+        ImGui::PopStyleVar();
+    }
+    g.newOutput = false;
+    if (!g.question.empty() && g.action == kActNone) {
+        if (ImGui::IsKeyPressed(ImGuiKey_Y, false)) g.action = kActYes;
+        else if (ImGui::IsKeyPressed(ImGuiKey_N, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) g.action = kActNo;
+    }
+
+    if (!g.dwmBorder) ImGui::GetForegroundDrawList()->AddRect(ImVec2(0, 0), ImVec2(W, H), kUiLine, 0, 0, 1.0f);
+    ImGui::End();
+}
+
+static void CreateTarget() {
+    Gui& g = g_gui;
+    ID3D11Texture2D* back = nullptr;
+    if (SUCCEEDED(g.swap->GetBuffer(0, IID_PPV_ARGS(&back))) && back) {
+        g.dev->CreateRenderTargetView(back, nullptr, &g.rtv);
+        back->Release();
+    }
+}
+
+static void DropTarget() {
+    Gui& g = g_gui;
+    if (g.rtv) { g.rtv->Release(); g.rtv = nullptr; }
+}
+
+static bool CreateDevice(HWND wnd) {
+    Gui& g = g_gui;
+    DXGI_SWAP_CHAIN_DESC sd{};
+    sd.BufferCount = 2;
+    sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    sd.BufferDesc.RefreshRate = { 60, 1 };
+    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    sd.OutputWindow = wnd;
+    sd.SampleDesc.Count = 1;
+    sd.Windowed = TRUE;
+    sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+    const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0 };
+    D3D_FEATURE_LEVEL got;
+    HRESULT hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, levels, 2, D3D11_SDK_VERSION,
+                                               &sd, &g.swap, &g.dev, &got, &g.ctx);
+    if (FAILED(hr))
+        hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, levels, 2, D3D11_SDK_VERSION,
+                                           &sd, &g.swap, &g.dev, &got, &g.ctx);
+    if (FAILED(hr)) return false;
+    CreateTarget();
+    return g.rtv != nullptr;
+}
+
+static void DropDevice() {
+    Gui& g = g_gui;
+    DropTarget();
+    if (g.swap) { g.swap->Release(); g.swap = nullptr; }
+    if (g.ctx) { g.ctx->Release(); g.ctx = nullptr; }
+    if (g.dev) { g.dev->Release(); g.dev = nullptr; }
+}
+
+static void RenderFrame() {
+    Gui& g = g_gui;
+    if (g.inFrame || !g.swap) return;
+    g.inFrame = true;
+    if (!g.introDone) {
+        const double t = Seconds() - g.introStart;
+        if (t > kIntroSpin) {
+            const float k = EaseOut(float((t - kIntroSpin) / kIntroGrow));
+            auto mix = [k](LONG a, LONG b) { return int(a + (b - a) * k + 0.5f); };
+            SetWindowPos(g.wnd, nullptr, mix(g.splash.left, g.full.left), mix(g.splash.top, g.full.top),
+                         mix(g.splash.right - g.splash.left, g.full.right - g.full.left),
+                         mix(g.splash.bottom - g.splash.top, g.full.bottom - g.full.top), SWP_NOZORDER | SWP_NOACTIVATE);
+            if (k >= 1.0f) { g.introDone = true; g.contentSince = Seconds(); }
+        }
+    }
+    if (g.resizeW && g.resizeH) {
+        DropTarget();
+        g.swap->ResizeBuffers(0, g.resizeW, g.resizeH, DXGI_FORMAT_UNKNOWN, 0);
+        g.resizeW = g.resizeH = 0;
+        CreateTarget();
+    }
+    g.animating = false;
+    g.focused = GetForegroundWindow() == g.wnd;
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+    AdmitLocaleGlyphs();
+    DrawUi();
+    ImGui::Render();
+    const ImVec4 bg = ImGui::ColorConvertU32ToFloat4(kUiBg);
+    const float clear[4] = { bg.x, bg.y, bg.z, 1.0f };
+    g.ctx->OMSetRenderTargets(1, &g.rtv, nullptr);
+    g.ctx->ClearRenderTargetView(g.rtv, clear);
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    g.occluded = g.swap->Present(1, 0) == DXGI_STATUS_OCCLUDED;
+    g.inFrame = false;
+}
+
+static void RunAction() {
+    Gui& g = g_gui;
+    const Action a = g.action;
+    g.action = kActNone;
+    for (const GuiCommand& c : kGuiCommands) if (c.act == a && c.cmd) { RunCommand(c.cmd); return; }
+    switch (a) {
+    case kActSettings: ShellExecuteW(g.wnd, L"open", L"notepad.exe", (L"\"" + g.here + L"\\sc-offline.ini\"").c_str(), nullptr, SW_SHOWNORMAL); break;
+    case kActLogs: {
+        const wstring d = g.here + L"\\data"; CreateDirectoryW(d.c_str(), nullptr);
+        ShellExecuteW(g.wnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        break;
+    }
+    case kActPluginsDir: {
+        const wstring d = g.here + L"\\data"; CreateDirectoryW(d.c_str(), nullptr);
+        const wstring m = d + L"\\plugins"; CreateDirectoryW(m.c_str(), nullptr);
+        ShellExecuteW(g.wnd, L"open", m.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        g.pluginsAt = 0;
+        break;
+    }
+    case kActPluginsOn:
+        if (SetIniValue(g.here + L"\\sc-offline.ini", "plugins", "on")) {
+            RefreshLight();
+            PluginNote(T(LocaleKey::PluginsEnabled));
+        } else {
+            PluginNote(T(LocaleKey::PluginsEnableError));
+        }
+        break;
+    case kActDiscord: {   // the Discord plugin's `disabled` marker; the next Play uses it
+        const bool on = !g.discord;
+        if (SetPluginDisabled(g.here, L"discord", !on)) {
+            g.discord = on;
+            AppendOutput(L"\n" + Wide(T(on ? LocaleKey::DiscordOn : LocaleKey::DiscordOff)) + L"\n", false);
+        } else {
+            AppendOutput(L"\n[!] " + Wide(T(LocaleKey::DiscordError)) + L"\n", false);
+        }
+        break;
+    }
+    case kActYes: Answer(true); break;
+    case kActNo: Answer(false); break;
+    case kActCopy: ImGui::SetClipboardText(g.log.c_str()); break;
+    case kActMinimize: ShowWindow(g.wnd, SW_MINIMIZE); break;
+    case kActClose: PostMessageW(g.wnd, WM_CLOSE, 0, 0); break;
+    default: break;
+    }
 }
 
 static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     Gui& g = g_gui;
+    if (ImGui_ImplWin32_WndProcHandler(wnd, msg, wp, lp)) return 1;
     switch (msg) {
-    case WM_CREATE: {
-        g.wnd = wnd;
-        auto mk = [&](const wchar_t* cls, const wchar_t* text, DWORD style, int id) {
-            HWND h = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, wnd, (HMENU)(INT_PTR)id, nullptr, nullptr);
-            SendMessageW(h, WM_SETFONT, (WPARAM)g.font, TRUE);
-            return h;
-        };
-        g.light = mk(L"STATIC", L"", SS_NOTIFY, kIdLight);
-        g.lightText = mk(L"STATIC", L"", 0, kIdLightText);
-        const wchar_t* names[] = { L"Play", L"Status", L"Update", L"Install", L"Uninstall" };
-        for (int i = 0; i < 5; ++i) g.buttons[i] = mk(L"BUTTON", names[i], BS_PUSHBUTTON | WS_TABSTOP, kIdPlay + i);
-        SendMessageW(g.buttons[0], BM_SETSTYLE, BS_DEFPUSHBUTTON, TRUE);
-        mk(L"BUTTON", L"Open settings", BS_PUSHBUTTON | WS_TABSTOP, kIdSettings);
-        mk(L"BUTTON", L"Open logs", BS_PUSHBUTTON | WS_TABSTOP, kIdLogs);
-        {   // Discord status toggle: writes discord_presence to sc-offline.ini; the next Play uses it.
-            Config cfg;
-            FILE* saved = g_log; g_log = nullptr; ReadConfig(g.here + L"\\sc-offline.ini", cfg); g_log = saved;
-            HWND cb = mk(L"BUTTON", L"Show on Discord", BS_AUTOCHECKBOX | WS_TABSTOP, kIdDiscord);
-            SendMessageW(cb, BM_SETCHECK, cfg.discordPresence ? BST_CHECKED : BST_UNCHECKED, 0);
-        }
-        g.out = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
-                                0, 0, 10, 10, wnd, (HMENU)(INT_PTR)kIdOutput, nullptr, nullptr);
-        SendMessageW(g.out, WM_SETFONT, (WPARAM)g.mono, TRUE);
-        SendMessageW(g.out, EM_SETLIMITTEXT, 0, 0);
-        g.prompt = mk(L"STATIC", L"", 0, kIdPrompt);
-        g.yes = mk(L"BUTTON", L"Yes", BS_PUSHBUTTON | WS_TABSTOP, kIdYes);
-        g.no = mk(L"BUTTON", L"No", BS_PUSHBUTTON | WS_TABSTOP, kIdNo);
-        ShowWindow(g.prompt, SW_HIDE); ShowWindow(g.yes, SW_HIDE); ShowWindow(g.no, SW_HIDE);
-        SetWindowTextW(g.out, (L"sc-offline " + Wide(SCO_VERSION) + L" - Star Citizen offline mod\r\n\r\n"
-            L"Play       add the mod, start the game, take the mod out when it closes\r\n"
-            L"Status     check the setup; changes nothing\r\n"
-            L"Update     check GitHub for a newer sc-offline\r\n"
-            L"Install    add the mod and leave it (Uninstall before going online)\r\n"
-            L"Uninstall  take the mod out and undo the PC changes\r\n\r\n"
-            L"The light above tells you whether it is safe to go back online.\r\n").c_str());
-        SetTimer(wnd, kTimerLight, 1500, nullptr);
-        RefreshLight();
-        return 0;
-    }
-    case WM_SIZE: Layout(wnd); InvalidateRect(wnd, nullptr, TRUE); return 0;
-    case WM_PAINT: {
-        // SCUBAMOUNT watermark, top right, in a grey just darker than the background.
-        PAINTSTRUCT ps; HDC dc = BeginPaint(wnd, &ps);
-        if (!g.mark) g.mark = CreateFontW(-26, 0, 0, 0, FW_HEAVY, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, VARIABLE_PITCH | FF_SWISS, L"Segoe UI");
-        RECT r; GetClientRect(wnd, &r); r.right -= 12; r.top = 6; r.bottom = 44;
-        HGDIOBJ old = SelectObject(dc, g.mark);
-        SetBkMode(dc, TRANSPARENT);
-        const COLORREF bg = GetSysColor(COLOR_BTNFACE);
-        SetTextColor(dc, RGB(GetRValue(bg) * 4 / 5, GetGValue(bg) * 4 / 5, GetBValue(bg) * 4 / 5));
-        DrawTextW(dc, L"SCUBAMOUNT", -1, &r, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        SelectObject(dc, old);
-        EndPaint(wnd, &ps);
-        return 0;
-    }
-    case WM_GETMINMAXINFO: ((MINMAXINFO*)lp)->ptMinTrackSize = { 900, 460 }; return 0;
-    // Refresh during a command too (issue #22): `play` runs for the whole session, and the light must
-    // turn as soon as the mod is copied in and the game starts, not only when play returns.
-    case WM_TIMER: RefreshLight(); return 0;
-    case WM_CTLCOLORSTATIC:
-        if ((HWND)lp == g.light) {
-            static const COLORREF c[3] = { RGB(150, 150, 150), RGB(40, 170, 70), RGB(210, 50, 50) };
-            if (!g.brushes[0]) for (int i = 0; i < 3; ++i) g.brushes[i] = CreateSolidBrush(c[i]);
-            return (LRESULT)g.brushes[g.state];
-        }
-        break;
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case kIdPlay: RunCommand(L"play"); return 0;
-        case kIdStatus: RunCommand(L"status"); return 0;
-        case kIdUpdate: RunCommand(L"update"); return 0;
-        case kIdInstall: RunCommand(L"install"); return 0;
-        case kIdUninstall: RunCommand(L"uninstall"); return 0;
-        case kIdYes: Answer(true); return 0;
-        case kIdNo: Answer(false); return 0;
-        case kIdSettings: ShellExecuteW(wnd, L"open", L"notepad.exe", (L"\"" + g.here + L"\\sc-offline.ini\"").c_str(), nullptr, SW_SHOWNORMAL); return 0;
-        case kIdDiscord: {
-            const bool on = SendMessageW(GetDlgItem(wnd, kIdDiscord), BM_GETCHECK, 0, 0) == BST_CHECKED;
-            if (SetIniValue(g.here + L"\\sc-offline.ini", "discord_presence", on ? "on" : "off"))
-                AppendOutput(on ? L"\nDiscord status on: your profile shows \"Playing sc-offline\" from the next Play.\n"
-                                : L"\nDiscord status off: from the next Play, nothing is shown on Discord.\n");
-            else AppendOutput(L"\n[!] couldn't write sc-offline.ini; set discord_presence there by hand.\n");
+    case WM_NCCALCSIZE:
+        if (wp) {
+            if (IsZoomed(wnd)) {
+                RECT& r = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp)->rgrc[0];
+                const int fx = GetSystemMetrics(SM_CXFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                const int fy = GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                r.left += fx; r.right -= fx; r.top += fy; r.bottom -= fy;
+            }
             return 0;
         }
-        case kIdLogs: { const wstring d = g.here + L"\\data"; CreateDirectoryW(d.c_str(), nullptr);
-                        ShellExecuteW(wnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL); return 0; }
+        break;
+    case WM_NCHITTEST: {
+        POINT p{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        ScreenToClient(wnd, &p);
+        if (g.introDone && p.x > LONG(Px(kUiSideW)) && p.y < LONG(Px(kUiTop)) && p.x < LONG(g.controlsX)) return HTCAPTION;
+        return HTCLIENT;
+    }
+    case WM_GETMINMAXINFO:
+        if (g.introDone) {
+            MINMAXINFO* m = reinterpret_cast<MINMAXINFO*>(lp);
+            m->ptMinTrackSize = m->ptMaxTrackSize = { g.fullW, g.fullH };
         }
+        return 0;
+    case WM_SIZE:
+        if (wp != SIZE_MINIMIZED) { g.resizeW = LOWORD(lp); g.resizeH = HIWORD(lp); }
+        return 0;
+    case WM_ENTERSIZEMOVE: g.sizing = true; return 0;
+    case WM_EXITSIZEMOVE: g.sizing = false; return 0;
+    case WM_PAINT:
+        ValidateRect(wnd, nullptr);
+        if (g.sizing) RenderFrame();
+        return 0;
+    case WM_SYSCOMMAND:
+        if ((wp & 0xfff0) == SC_KEYMENU) return 0;
         break;
     case kMsgOutput: { std::wstring* w = (std::wstring*)lp; AppendOutput(*w); delete w; return 0; }
     case kMsgDone: {
         const DWORD code = (DWORD)wp;
         if (g.child) { CloseHandle(g.child); g.child = nullptr; }
         if (g.childIn) { CloseHandle(g.childIn); g.childIn = nullptr; }
-        ShowWindow(g.prompt, SW_HIDE); ShowWindow(g.yes, SW_HIDE); ShowWindow(g.no, SW_HIDE);
+        g.question.clear();
         g.running.clear();
         if (code == kExitRestart) {
             wchar_t self[MAX_PATH * 2]; GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
@@ -2741,14 +4104,14 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(wnd);
             return 0;
         }
-        AppendOutput(code == 0 ? L"\n[done]\n" : L"\n[finished with exit code " + std::to_wstring(code) + L"; see above]\n");
+        AppendOutput(code == 0 ? L"\n[done] " + Wide(T(LocaleKey::ChildDone)) + L"\n" :
+                     L"\n[finished] " + Wide(F(LocaleKey::ChildFinished, {{"code", std::to_string(code)}})) + L"\n", false);
         RefreshLight();
         return 0;
     }
     case WM_CLOSE:
         if (!g.running.empty() &&
-            MessageBoxW(wnd, L"A command is still running. If you close this window, sc-offline still takes the mod out and undoes "
-                             L"its PC changes when the game closes, but any question it asks is answered No.\n\nClose anyway?",
+            MessageBoxW(wnd, Wide(T(LocaleKey::CloseConfirm)).c_str(),
                         L"sc-offline", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
             return 0;
         DestroyWindow(wnd);
@@ -2758,29 +4121,142 @@ static LRESULT CALLBACK GuiProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(wnd, msg, wp, lp);
 }
 
+static void LoadFonts() {
+    Gui& g = g_gui;
+    ImGuiIO& io = ImGui::GetIO();
+    const wstring dir = EnvOr(L"WINDIR", L"C:\\Windows") + L"\\Fonts\\";
+    auto load = [&](const wchar_t* file) -> ImFont* {
+        const wstring p = dir + file;
+        return IsFile(p) ? io.Fonts->AddFontFromFileTTF(Narrow(p).c_str(), 15.0f) : nullptr;
+    };
+    g.font = load(L"segoeui.ttf");
+    g.bold = load(L"seguisb.ttf");
+    if (!g.bold) g.bold = load(L"segoeuib.ttf");
+    g.mono = load(L"consola.ttf");
+    ImFont* fallback = (!g.font || !g.bold || !g.mono) ? io.Fonts->AddFontDefault() : nullptr;
+    if (!g.font) g.font = fallback;
+    if (!g.bold) g.bold = g.font;
+    if (!g.mono) g.mono = fallback;
+    io.FontDefault = g.font;
+}
+
+static void StyleUi() {
+    ImGuiStyle& s = ImGui::GetStyle();
+    s.WindowPadding = ImVec2(0, 0);
+    s.WindowBorderSize = 0;
+    s.WindowRounding = 0;
+    s.ChildRounding = 8;
+    s.ChildBorderSize = 0;
+    s.ScrollbarSize = 6;
+    s.ScrollbarRounding = 3;
+    s.PopupRounding = 6;
+    s.PopupBorderSize = 1;
+    s.ItemSpacing = ImVec2(8, 3);
+    s.DisabledAlpha = 1.0f;
+    s.ScaleAllSizes(g_gui.dpi);
+    s.FontSizeBase = 15.0f;
+    s.FontScaleDpi = g_gui.dpi;
+    ImVec4* c = s.Colors;
+    auto v = [](ImU32 x) { return ImGui::ColorConvertU32ToFloat4(x); };
+    c[ImGuiCol_Text] = v(kUiText);
+    c[ImGuiCol_TextDisabled] = v(kUiTextDim);
+    c[ImGuiCol_WindowBg] = v(kUiBg);
+    c[ImGuiCol_ChildBg] = v(kUiSide);
+    c[ImGuiCol_Border] = v(kUiLine);
+    c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_ScrollbarGrab] = v(kUiRow);
+    c[ImGuiCol_ScrollbarGrabHovered] = v(kUiRowHover);
+    c[ImGuiCol_ScrollbarGrabActive] = v(kUiAction);
+    c[ImGuiCol_TextSelectedBg] = v(IM_COL32(110, 110, 120, 160));
+    c[ImGuiCol_PopupBg] = v(kUiCard);
+    c[ImGuiCol_Header] = v(kUiRow);
+    c[ImGuiCol_HeaderHovered] = v(kUiRowHover);
+    c[ImGuiCol_HeaderActive] = v(kUiRowHover);
+}
+
 static int RunGui() {
-    g_gui.here = ExeDir();
-    INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_STANDARD_CLASSES };
-    InitCommonControlsEx(&icc);
-    NONCLIENTMETRICSW ncm{}; ncm.cbSize = sizeof(ncm);
-    SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
-    g_gui.font = CreateFontIndirectW(&ncm.lfMessageFont);
-    g_gui.mono = CreateFontW(-14, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, L"Consolas");
+    Gui& g = g_gui;
+    g.here = ExeDir();
+    LoadLocale();
+    ImGui_ImplWin32_EnableDpiAwareness();
+    RefreshLight();
+
+    POINT cur{}; GetCursorPos(&cur);
+    const HMONITOR mon = MonitorFromPoint(cur, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi{}; mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(mon, &mi);
+    g.dpi = ImGui_ImplWin32_GetDpiScaleForMonitor(mon);
+    const RECT& wa = mi.rcWork;
+    const int cx = (wa.left + wa.right) / 2, cy = (wa.top + wa.bottom) / 2;
+    const int fw = std::min<int>(int(Px(kUiW)), wa.right - wa.left - 40), fh = std::min<int>(int(Px(kUiH)), wa.bottom - wa.top - 40);
+    const int sw = int(Px(280)), sh = int(Px(190));
+    g.full = { cx - fw / 2, cy - fh / 2, cx - fw / 2 + fw, cy - fh / 2 + fh };
+    g.splash = { cx - sw / 2, cy - sh / 2, cx - sw / 2 + sw, cy - sh / 2 + sh };
+    g.fullW = fw; g.fullH = fh;
+
     WNDCLASSW wc{};
     wc.lpfnWndProc = GuiProc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"sc-offline";
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassW(&wc);
-    const wstring title = L"sc-offline " + Wide(SCO_VERSION) + L" - Star Citizen offline mod";
-    HWND wnd = CreateWindowExW(0, L"sc-offline", title.c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1160, 640,
-                               nullptr, nullptr, wc.hInstance, nullptr);
+    const wstring title = Wide(F(LocaleKey::WindowTitle, {{"version", SCO_VERSION}}));
+    HWND wnd = CreateWindowExW(0, L"sc-offline", title.c_str(), WS_POPUP | WS_THICKFRAME | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                               g.splash.left, g.splash.top, sw, sh, nullptr, nullptr, wc.hInstance, nullptr);
     if (!wnd) return kExitError;
-    ShowWindow(wnd, SW_SHOWNORMAL);
-    MSG m;
-    while (GetMessageW(&m, nullptr, 0, 0) > 0) {
-        if (IsDialogMessageW(wnd, &m)) continue;
-        TranslateMessage(&m); DispatchMessageW(&m);
+    g.wnd = wnd;
+    const BOOL dark = TRUE;
+    DwmSetWindowAttribute(wnd, 20, &dark, sizeof(dark));
+    const int round = 2;
+    DwmSetWindowAttribute(wnd, 33, &round, sizeof(round));
+    const COLORREF edge = RGB(40, 40, 44);
+    g.dwmBorder = SUCCEEDED(DwmSetWindowAttribute(wnd, 34, &edge, sizeof(edge)));
+    const MARGINS shadow{ 1, 1, 1, 1 };
+    DwmExtendFrameIntoClientArea(wnd, &shadow);
+    SetWindowPos(wnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    if (!CreateDevice(wnd)) {
+        DropDevice();
+        DestroyWindow(wnd);
+        MessageBoxW(nullptr, Wide(T(LocaleKey::WindowUnavailable)).c_str(), L"sc-offline", MB_ICONERROR);
+        return kExitError;
     }
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    LoadFonts();
+    StyleUi();
+    ImGui_ImplWin32_Init(wnd);
+    ImGui_ImplDX11_Init(g.dev, g.ctx);
+
+    g.introStart = Seconds();
+    RenderFrame();
+    ShowWindow(wnd, SW_SHOWNORMAL);
+    g.introStart = Seconds();
+
+    bool quit = false;
+    while (!quit) {
+        DWORD wait = 0;
+        if (IsIconic(wnd) || g.occluded) wait = 250;
+        else if (!g.animating) wait = 500;
+        else if (!g.focused) wait = 66;
+        if (wait) MsgWaitForMultipleObjectsEx(0, nullptr, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+            if (m.message == WM_QUIT) quit = true;
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        if (quit) break;
+        if (GetTickCount64() - g.lastRefresh >= 1500) RefreshLight();
+        if (!IsIconic(wnd)) RenderFrame();
+        RunAction();
+    }
+    ImGui_ImplDX11_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+    DropDevice();
     return kExitOk;
 }
 
@@ -2857,6 +4333,10 @@ int wmain(int argc, wchar_t** argv) {
     if (!dry) SettlePreviousUpdate(here);
     Config cfg;
     if (!ReadConfig(here + L"\\sc-offline.ini", cfg)) Out("[i] no sc-offline.ini next to this exe; using defaults\n");
+    // 0.7.5: the Discord status is the discord plugin's. An old `discord_presence = off` turns that
+    // plugin off once and the line goes, so the launcher's Discord switch owns it from then on.
+    if (cfg.discordOff && !dry && SetPluginDisabled(here, L"discord", true) && DropIniKey(here + L"\\sc-offline.ini", "discord_presence"))
+        Out("[i] discord_presence = off: the Discord plugin is turned off (data\\plugins\\discord\\disabled)\n");
 
     // 0. Updates (issue #14). Never blocks play: no network, a timeout or any odd reply is just skipped.
     if (command == L"update" || (cfg.checkUpdates && !dry && (command == L"play" || command == L"status"))) {
@@ -2956,16 +4436,18 @@ int wmain(int argc, wchar_t** argv) {
         SetVar(L"SC_OFFLINE_START", cfg.start);
         SetVar(L"SC_OFFLINE_START_SHIP", cfg.startShip);
         SetVar(L"SC_OFFLINE_PLUGINS", cfg.plugins ? L"on" : L"off");
+        SetVar(L"SC_OFFLINE_RELOCATION", cfg.relocation ? L"on" : L"off");
         SetVar(L"SC_OFFLINE_MULTIPLAYER", cfg.multiplayer ? L"on" : L"off");
         SetVar(L"SC_OFFLINE_MULTIPLAYER_ALLOW", cfg.multiplayerAllow);
         SetVar(L"SC_OFFLINE_ASOP", cfg.asop ? L"on" : L"off");
         SetVar(L"SC_OFFLINE_ASOP_FLEET_LIST", cfg.asopFleetList);
         SetVar(L"SC_USER", g.userDir);
+        SetVar(L"SC_OFFLINE_REGISTRY_PROBE", cfg.registryProbe);
         if (dry)
             Out("[dry-run] would set SC_OFFLINE_BOOT_MAP=%ls SC_OFFLINE_START_SHIP=%ls SC_OFFLINE_START=%ls SC_OFFLINE_PLUGINS=%ls\n"
-                "          SC_OFFLINE_ASOP=%ls; SC_OFFLINE_MOD_LOG, _SPAWN_FILE, _SHIPS_FILE under %ls; SC_USER=%ls\n",
+                "          SC_OFFLINE_RELOCATION=%ls SC_OFFLINE_ASOP=%ls; SC_OFFLINE_MOD_LOG, _SPAWN_FILE, _SHIPS_FILE under %ls; SC_USER=%ls\n",
                 cfg.bootMap.c_str(), cfg.startShip.c_str(), cfg.start.c_str(), cfg.plugins ? L"on" : L"off",
-                cfg.asop ? L"on" : L"off", data.c_str(), g.userDir.c_str());
+                cfg.relocation ? L"on" : L"off", cfg.asop ? L"on" : L"off", data.c_str(), g.userDir.c_str());
     }
 
     // 4. Change the game folder, through the helper (see the top of this file).
@@ -2982,6 +4464,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     const wstring eventName = L"Local\\sc-offline-ready-" + std::to_wstring(GetCurrentProcessId());
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, eventName.c_str());
+    HANDLE closed = play ? CreateEventW(nullptr, TRUE, FALSE, (eventName + L"-closed").c_str()) : nullptr;
     HANDLE helper = ready ? StartHelper(command.c_str(), g, eventName, pc) : nullptr;
     if (!helper) return Fail("couldn't start the mod helper (error %lu); administrator rights refused?", GetLastError());
 
@@ -3010,33 +4493,44 @@ int wmain(int argc, wchar_t** argv) {
             pc.eacHosts ? "EAC hosts line, " : "", pc.eacRename ? "EAC renamed " : "");
     SetConsoleCtrlHandler(OnCtrl, TRUE);
 
-    // 5. Play. The game runs with this window's rights, never the helper's.
+    // 5. Play. The game runs with normal rights, never the helper's, and never administrator's even
+    //    when this window was started with "Run as administrator" (StartGame says why).
     const wstring exe = bin + L"\\" + kGameExe;
     wstring cmd = L"\"" + exe + L"\"";
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
     int rc = kExitOk;
     FILETIME startFt; GetSystemTimeAsFileTime(&startFt);
     const ULONGLONG sessionStart = FileTimeU64(startFt) - 2ull * 10000000ull;   // 2 s of clock slack
-    if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, bin.c_str(), &si, &pi)) {
-        Out("[!] couldn't start %ls (error %lu)\n", exe.c_str(), GetLastError());
+    if (!StartGame(exe, cmd, bin, pi)) {
+        const DWORD err = GetLastError();
+        Out("[!] couldn't start %ls (error %lu)\n", exe.c_str(), err);
+        if (err == ERROR_ELEVATION_REQUIRED)
+            Out("    StarCitizen.exe is set to \"Run this program as an administrator\" (its Properties >\n"
+                "    Compatibility tab). Untick it: as administrator, overlay layers such as OBS load into the\n"
+                "    game and can crash it while it loads.\n");
         rc = kExitError;
     } else {
         if (!checks.gameBuild.empty()) WriteAll(data + L"\\game-build.txt", checks.gameBuild + "\n");
         Out("\nPlaying. When the game closes, the mod is removed from Bin64.\n");
-        Presence presence;
-        if (cfg.discordPresence) StartPresence(presence, pi.dwProcessId);
         WaitForSingleObject(pi.hProcess, INFINITE);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
         while (GameRunning()) Sleep(2000);   // the game can hand over to a second StarCitizen.exe
-        StopPresence(presence);
+        // Take the mod out and undo the PC changes now, before any question below: a question
+        // left unanswered must not keep the game folder modded or the firewall rules in place.
+        if (closed) SetEvent(closed);
+        if (WaitForSingleObject(helper, 120000) == WAIT_OBJECT_0) {
+            DWORD code = 1; GetExitCodeProcess(helper, &code);
+            if (code == 0) Out("Mod:      removed from Bin64; PC changes undone. Safe to go online.\n");
+            else Out("[!] the helper couldn't undo everything (exit %lu); click Uninstall. See data\\launcher.log\n", code);
+        }
         if (cfg.crashReports && OwnsConsoleInput()) OfferCrashReport(here, ParentDir(bin), sessionStart, checks.gameBuild);
         if (cfg.cleanLogs && OwnsConsoleInput()) OfferToCleanLogs(ParentDir(bin), sessionStart);
         else if (cfg.cleanLogs) Out("Logs:     not asking (no console to answer in); run from a window to be asked\n");
     }
+    if (WaitForSingleObject(helper, 0) != WAIT_OBJECT_0)
+        Out("Mod:      the helper removes it from Bin64 and undoes the PC changes as this window closes.\n");
     CloseHandle(helper);
-    Out("Mod:      the helper removes it from Bin64 and undoes the PC changes as this window closes.\n");
+    if (closed) CloseHandle(closed);
     if (rc) PauseIfOwnConsole();
     return rc;
 }

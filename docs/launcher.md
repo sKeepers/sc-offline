@@ -31,21 +31,62 @@ Everything the launcher prints also goes to `data\launcher.log` (rewritten each 
 
 ## The window
 
-A 1160×640 window (resizable, minimum 900×460) with a SCUBAMOUNT watermark at the top right.
-A double-click (no arguments, the exe's own console) opens a window instead of the console run. Each button
-runs `sc-offline.exe <command>` as a hidden child with `SC_OFFLINE_GUI=1`, so the window and the CLI share one
-code path. The child's output streams into the box, and its `[y/N]` questions are answered with the
-**Yes**/**No** buttons. Command buttons are disabled while one runs and while the game runs (except **Status**).
+A double-click (no arguments, the exe's own console) opens a 720×328 window instead of the console run. It is
+drawn with ImGui on Direct3D 11 (the vendored `src/third_party/imgui`, the copy the mod's menu uses). If
+Direct3D 11 isn't available, it says so and tells you to run `sc-offline.exe play` from a terminal. Under Wine the
+console run stays the default; `--window` opens the window anyway.
 
-The light uses only cheap checks: the game folder from `game =` or `data\game-path.txt`, the
+The sidebar has three pages:
+
+- **Home**: the *Launcher* list (**Play**, **Status**, **Update**, **Install**, **Uninstall**) with one button below it
+  for the picked row, and the *Status* banner. Each command runs `sc-offline.exe <command>` as a hidden child with
+  `SC_OFFLINE_GUI=1`, so the window and the CLI share one code path. The child's `[y/N]` questions turn the button
+  into **Yes** / **No** (or press Y / N). Commands are disabled while one runs and while the game runs (except
+  **Status**); **Uninstall** only when something is left to undo.
+- **Plugins**: see [below](#the-plugins-page).
+- **Output**: what the running command prints, with a **Copy** button. **Status** and **Update** switch to it.
+
+The top bar has the **Discord** switch (the Discord plugin, `data\plugins\discord`, used from the next Play), **Settings**
+(opens `sc-offline.ini` in Notepad), **Logs** (opens `data`), minimize and close. Drag the empty part of the bar to
+move the window.
+
+The banner uses only cheap checks: the game folder from `game =` or `data\game-path.txt`, the
 `sc-offline.installed` marker or sc-offline's `dinput8.dll` in Bin64, and `%ProgramData%\sc-offline\pc-changes.txt`.
-It refreshes every 1.5 seconds, including while **Play** is running, and after every command:
-- **green**: nothing of the mod is in Bin64 and no PC changes are left;
-- **red**: the game is running, or it lists what is left. **Uninstall** is enabled only when something is left and the game is closed;
-- **grey**: the game folder isn't known yet.
+It refreshes every 1.5 seconds, including while **Play** is running, and after every command. Hover it for the
+detail:
 
-After **Update** applies a new version, the window restarts itself. Under Wine, or with any argument, the
-console run is unchanged.
+- **Safe to go online**: nothing of the mod is in Bin64 and no PC changes are left;
+- **Not safe to go online** / **yet**: the game is running, or it lists what is left;
+- **Game folder not known yet**: click **Status** or **Play** to find it.
+
+After **Update** applies a new version, the window restarts itself. With any argument, the console run is
+unchanged.
+
+### The Plugins page
+
+The page manages `data\plugins\<id>\` the way the host (sco-core) reads it, with no separate list of its own:
+
+- **What is listed**: every folder under `data\plugins` that holds a `plugin.ini` (a folder without one is skipped,
+  as the host does), with its `name`, `version` and `author`; `description`, when a plugin adds one, is the
+  tooltip. Folders are rescanned every 3 seconds.
+- **On / off**: the switch creates or deletes an empty file named `disabled` in the plugin's folder. The host
+  reads that marker when the game starts, so a change applies at the next start. The old `data\mods\mod.txt` /
+  `enabled.txt` split is gone: nothing here reads or writes it.
+- **The creative plugin** (`creative`: noclip, god mode, infinite ammo) ships with its `disabled` marker, so it
+  starts **off**: switch it on here (and have `plugins = on`). A self-update copies every file in the release,
+  that marker included, so switch it on again if it is off after an update.
+- **Plugins are off**: the host loads no plugin unless `plugins = on` in `sc-offline.ini` (the default is on).
+  When it is off, the page says so and **Turn on** writes the key.
+- **Settings** (the gear, for a plugin whose `plugin.ini` has a `[settings]` section): edits the values the
+  plugin declared (`bool`, `int`, `float`, `string`, `enum(...)`), checked against the declared range and
+  choices with the host's rules. **Save** writes them where `sco.settings` keeps them: the plugin's own database
+  `data\storage\<id>.db`, table `sco_kv`, key `sco.settings.<name>`, value `<type>:<value>`. **Reset** deletes the
+  kept values, so the defaults apply. The fields are read-only while the game or a command is running: the host reads
+  its settings once, at start, so a write during a session would not be seen and no `settings.changed` would fire.
+  Close the game, edit, start it again. A plugin whose `[settings]` this page can't read is flagged; run
+  `sco-plugin-check` on it.
+- **Reload**: only shows a note. Hot reload runs inside the game, through its `sco.reload` command; the launcher
+  has no channel into the running game to call it.
 
 ## Checks it runs every time
 
@@ -117,7 +158,7 @@ While you play, the helper changes three things outside the game folder and undo
 
 ### Updates
 
-On `play` and `status` the launcher asks GitHub for the newest release of `scubamount/sc-offline`
+On `play` and `status` the launcher asks GitHub for the newest release of `scuba-sc/sc-offline`
 (3-second timeout; no network just skips it). With `update_channel = stable` (the default) only full
 releases are offered; `update_channel = prerelease` also offers pre-releases (test builds). Drafts, older
 versions and tags that aren't plain numbers are never offered. If a newer one exists, `play` asks
@@ -161,7 +202,7 @@ Two things vouch for an update. Neither is a signature: releases aren't code-sig
    A listed path with `..`, a leading `/`, a `\` or a `:` makes the whole update fail.
 
 So the update is exactly what CI built from that commit, as long as the GitHub release itself is
-trustworthy. Anyone who can publish a release on `scubamount/sc-offline` can publish an update.
+trustworthy. Anyone who can publish a release on `scuba-sc/sc-offline` can publish an update.
 
 #### Checking a release by hand
 
@@ -169,7 +210,7 @@ On Windows (PowerShell), in the folder you downloaded the zip to:
 
 ```powershell
 # 1. The zip against GitHub's digest (shown on the release page next to the asset, or:)
-#    gh release view v0.7.0 -R scubamount/sc-offline --json assets --jq '.assets[] | [.name, .digest]'
+#    gh release view v0.7.0 -R scuba-sc/sc-offline --json assets --jq '.assets[] | [.name, .digest]'
 (Get-FileHash .\sc-offline-v0.7.0.zip -Algorithm SHA256).Hash.ToLower()
 
 # 2. Every unpacked file against manifest.json
@@ -188,18 +229,15 @@ No output after the summary line means every listed file matches. A file in the 
 doesn't list (other than `manifest.json`) isn't part of the release. With Python (macOS, Linux or Windows),
 `python3 tools/release-manifest.py check sc-offline-v0.7.0` from a clone of this repository does step 2,
 also flags unlisted files, and exits non-zero on any problem. The `commit` field lets you
-look up the exact source at `https://github.com/scubamount/sc-offline/tree/<commit>`.
+look up the exact source at `https://github.com/scuba-sc/sc-offline/tree/<commit>`.
 
 ### Discord status
 
-With the Discord app open on the same PC, **Play** sets your Discord status once the game starts:
+The Discord folder (`data\plugins\discord`, source: `plugins/discord/`) is **off pending owner transport and transmitted-field approval**. The packaged folder metadata includes `disabled`. A manually enabled folder loads only local diagnostics: `discord.status` returns unavailable with the approval blocker. It reads no game location, ship, host version, process ID or session timestamp, opens no custom pipe/network connection and sends nothing. Its three existing bool preferences remain stored but inactive; their defaults are now false and a kept true value cannot enable presence.
 
-- **Playing sc-offline**: `Star Citizen offline mod`, `v<version> · single player`, and the time played
-- the sc-offline logo, and two buttons other people can click: **Join the Discord** and **Get sc-offline**
+The former implementation sent activity over Discord's local named pipe, outside host-mediated SDK transport. Local delivery did not prove information stayed local: Discord may publish presence through its own service. No approved Discord transport exists in SDK 2.4.0's shared-memory `sco.ipc` or private-session `sco.net` contracts; no custom IPC/network exception is introduced. See the [transport/privacy review, standalone proof and pending acceptance](../plugins/discord/README.md).
 
-The launcher talks only to the Discord app on your PC (its local pipe). It sends nothing over the network, and it needs no Discord login or token. The status clears when the game closes. If Discord isn't running, nothing happens and `launcher.log` says `Discord: not running`; if Discord starts later, the launcher picks it up within 15 seconds. Under Wine or Proton the Discord pipe usually isn't reachable, so nothing is shown.
-
-To turn it off, untick **Show on Discord** in the window or set `discord_presence = off` in `sc-offline.ini`. The change applies from the next **Play**.
+The top-bar and Plugins-page switch still creates or removes `data\plugins\discord\disabled`, applying on the next **Play**; removing the marker enables diagnostics only, not Rich Presence. Existing legacy `discord_presence = off` migration and launcher behavior are unchanged. Shared host/CI release wiring must stage the marker with the isolated module; local checker success is not proof of final release packaging, host discovery, Windows load or gameplay.
 
 ### Crash reports
 
@@ -213,8 +251,8 @@ uploaded**: you attach the zip and read it first. `crash_reports = off` turns th
 
 ### Administrator rights
 
-The launcher never runs as administrator, and neither does the game. Windows asks once, only for the step
-that needs it:
+The launcher never asks to run as administrator, and the game never runs as administrator. Windows asks once,
+only for the step that needs it:
 - the helper, when the firewall, EAC or a protected game folder is involved (see [PC changes](#pc-changes));
 - deleting session logs that a protected game folder won't let you delete. The elevated run works out this
   session's files again by itself;
@@ -223,6 +261,8 @@ that needs it:
 
 If the mod folder's `data` can't be written, the mod can't save your wallet or places, and the launcher tells
 you to move the folder (for example to your Desktop).
+
+Start `sc-offline.exe` with normal rights. An elevated launcher attempts to use the desktop token for the game; if unavailable, it falls back and warns. Remove *Run this program as an administrator* from `StarCitizen.exe` Properties to launch with normal rights. On NVIDIA GPUs, turn off **Smooth Motion** for Star Citizen in the NVIDIA App first; with it on, the game can crash during startup ([README troubleshooting](../README.md#troubleshooting)). Crash diagnostics identify the fault module/offset and raw-stack executable-address candidates, not an unwound call chain.
 
 ### Session logs
 
@@ -241,23 +281,33 @@ Each line is `key = value`. Lines starting with `#` are comments. An unknown key
 
 There is no wallet setting: your aUEC balance is kept in `data\storage\contracts.db` and `data\wallet.txt`, which you can edit (see [Features](features.md#player)).
 
+Reading a setting does not establish that its requested game feature is available.
+The launcher retains `start` and `start_ship` and passes them to the host for
+compatibility. The current [external spawn module](../plugins/spawn/README.md)
+explicitly refuses destination startup (`spawn.startup`): it does not implement
+the G2/G3 player relocation/full-pose route. Setting `start = Daymar` therefore
+does not restore the old timed arrival or boarding feature. Legacy helper source
+is not a registered feature or a fallback. This is separate from whether the
+launcher read the INI file; game acceptance remains pending.
+
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `game` | (found automatically) | Your Star Citizen folder. You can point at `Roberts Space Industries`, at `StarCitizen`, at the channel folder, or at the folder that holds `StarCitizen`. |
-| `discord_presence` | `on` | While the game runs, your Discord profile shows **Playing sc-offline** with the version, time played and two buttons (the sc-offline Discord, the download page). Your Discord friends and servers see it. Also the **Show on Discord** box in the window. See [Discord status](#discord-status). |
 | `check_updates` | `on` | Check GitHub for a newer release on `play` and `status` and offer to install it. |
 | `update_channel` | `stable` | `stable`: only full releases are offered. `prerelease`: pre-releases (test builds) are offered too. |
 | `crash_reports` | `on` | After a crash, offer a redacted log bundle and the bug form. See [Crash reports](#crash-reports). |
 | `clean_logs` | `ask` | After the game closes, list this session's game logs and ask (twice) before deleting them. `off` skips it. |
 | `channel` | `LIVE` | Which install to use when `game` points above it: `LIVE`, `PTU`, `EPTU`, and so on. |
 | `boot_map` | `PU_All` | `PU_All` loads every star system, so Travel can reach Pyro and Nyx. |
-| `start_ship` | `DRAK_Cutlass_Black` | The ship used by `start = Daymar`. **Without `start = Daymar` it does nothing.** |
-| `start` | (empty) | Empty: the game's own spawn (Orison with `boot_map = PU`, a Pyro station with `PU_All`). `Daymar`: about 10 seconds after you spawn, `start_ship` is spawned over Daymar and you're put in its pilot seat. |
-| `plugins` | `off` | `on`: load plugins from `data\plugins\<id>\`. See [Plugins](features.md#plugins). |
+| `start_ship` | `DRAK_Cutlass_Black` | Retained legacy startup ship request, parsed and passed to the host. The current external spawn module does not implement destination startup; this key does not select an ordinary menu spawn or enable boarding. |
+| `start` | (empty) | Empty leaves the game's own spawn policy. The legacy `Daymar` request is retained in configuration, but destination startup is unavailable in the current external spawn module. No timed arrival or pilot-seat guarantee. |
+| `plugins` | `on` | `on`: load plugins from `data\plugins\<id>\`. See [Plugins](features.md#plugins). |
 | `asop_fleet_list` | `ships` | Which ship list the terminals show with `asop = on`: `game` (the game's own; offline its entitlement query fails, so it's empty) or `ships` (every ship in `data\ships.txt`). |
+| `mining` / `mining_debug` (legacy) | ignored | Moved to the mining plugin enabled/debug settings, default false. Launcher warns; no automatic import. See [deliberate migration](../plugins/mining/README.md). |
 | `asop` | `on` | `off`: leave the ship terminals, personal hangars, the hangar lift and ATC hails as the game has them offline. See [Ship terminals, hangars and ATC](features.md#ship-terminals-hangars-and-atc). |
 | `block_network` | `on` | Block `StarCitizen.exe`, the RSI Launcher and the game's `CrashHandler.exe` in Windows Firewall while you play. See [PC changes](#pc-changes). |
 | `multiplayer` | `on` | The [Multiplayer tab](features.md#multiplayer-lan-or-vpn). Nothing connects until you press Host or Join there; with `block_network` on, the firewall leaves your LAN open for it (see [PC changes](#pc-changes)). `off`: no tab, and the firewall blocks every address. |
-| `multiplayer_allow` | (empty) | Extra networks a session may use besides your LAN, for a VPN: up to 8 IPv4 ranges separated by commas, `/8` or narrower (Tailscale: `100.64.0.0/10`). Every address in them can reach a session you host, so allow only your VPN's range. A value that doesn't parse is ignored with a warning. |
+| `multiplayer_allow` | (empty) | Firewall exceptions besides your LAN, for a VPN: up to 8 private or shared-space IPv4 ranges separated by commas (Tailscale: `100.64.0.0/10`). Each whole range must be within `10/8`, `127/8`, `169.254/16`, `172.16/12`, `192.168/16`, or `100.64/10`. Allow only your VPN's range. These firewall exceptions do not authorize a G13 session: the host's separate exact bind and peer policy still applies. The launcher clears values that do not parse with a warning; malformed INI does not itself always refuse startup. Admission independently validates the forwarded environment value and refuses malformed input. Canonical environment formatting is not authenticated provenance: another process can supply the same text. Public ranges and ranges crossing those boundaries are rejected by both launcher and admission. A declared range exempts only that IPv4 space from live firewall coverage: both block directions and full IPv6 coverage are still required. This does not change TCP session classification. |
 | `eac_hosts` | `on` | Add the EAC hosts line while you play. |
 | `eac_rename` | `on` | Rename `EasyAntiCheat_EOS.exe` while you play. |
+| `registry_probe` | (off) | Test only. `1` writes `data/registry-dump.txt` 15 s after you spawn: one `name<TAB>vehicleSize` line per entity class the probe walked and the game's own name lookup resolved back to that class. It stops at the first fault and writes nothing, so a partial list never looks complete. |

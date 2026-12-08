@@ -3,7 +3,7 @@
 #
 #   tools/check.sh            # from the repo root
 #
-# 1. Parses every src/*.cpp, src/builtins/*.cpp, src/builtins/*/*.cpp (the optional bridges) and launcher/*.cpp with clang against mingw-w64's Windows headers (-fsyntax-only).
+# 1. Parses every src/*.cpp, src/builtins/*.cpp, src/builtins/*/*.cpp (the optional bridges), launcher/*.cpp and plugins/*/*.cpp with clang against mingw-w64's Windows headers (-fsyntax-only).
 #    MSVC accepts a few things clang rejects; those are listed in tools/check-baseline.txt and
 #    only NEW diagnostics fail the check.
 # 2. MSVC error C2712 screen: a function containing __try may not own an object that needs
@@ -28,20 +28,21 @@ CLANG=${CLANG:-$(command -v /opt/homebrew/opt/llvm/bin/clang++ || command -v cla
 [ -n "${CLANG:-}" ] && [ -x "$CLANG" ] || { echo "check: clang++ not found (set CLANG)"; exit 2; }
 command -v python3 >/dev/null || { echo "check: python3 not found"; exit 2; }
 [ -d "${MWINC:-}" ] && [ -f "${CXXINC:-}/string" ] || { echo "check: mingw-w64 headers not found (set MINGW_INCLUDE / MINGW_CXX_INCLUDE)"; exit 2; }
-# src/ includes sco-core's headers (sco/*.h, sco_api.h, sco_lua.h) from the submodule.
+# src/ includes sco-core's headers (sco/*.h, sco_api.h, sco_lua.h, sco_lua_game.h and the Lua C
+# API it brings) from the submodule.
 SCOINC=$ROOT/external/sco-core/include
 SCOLUA=$ROOT/external/sco-core/plugins/lua
 [ -f "$SCOINC/sco/scan.h" ] && [ -f "$SCOLUA/sco_lua.h" ] || { echo "check: external/sco-core is missing; run: git submodule update --init"; exit 2; }
 n=0; broken=0
 TMP=$(mktemp)
 shopt -s nullglob
-for f in "$ROOT"/src/*.cpp "$ROOT"/src/builtins/*.cpp "$ROOT"/src/builtins/*/*.cpp "$ROOT"/launcher/*.cpp; do
+for f in "$ROOT"/src/*.cpp "$ROOT"/src/builtins/*.cpp "$ROOT"/src/builtins/*/*.cpp "$ROOT"/launcher/*.cpp "$ROOT"/plugins/*/*.cpp; do
   n=$((n+1))
   out=$("$CLANG" -fsyntax-only -std=c++20 --target=x86_64-w64-windows-gnu \
      -fms-extensions \
      -D_WIN32 -D_WIN64 -DUNICODE -D_UNICODE -DNDEBUG -D_WINDLL \
      -nostdinc++ -isystem "$CXXINC" -isystem "$CXXINC/x86_64-w64-mingw32" -isystem "$CXXINC/backward" \
-     -isystem "$MWINC" -isystem "$SCOINC" -isystem "$SCOLUA" -I "$ROOT/src" -I "$ROOT/src/third_party/imgui" \
+     -isystem "$MWINC" -isystem "$SCOINC" -isystem "$SCOLUA" -isystem "$SCOLUA/third_party/lua/src" -I "$ROOT/src" -I "$ROOT/src/third_party/imgui" \
      -Wno-everything "$f" 2>&1)
   rc=$?
   errs=$(printf '%s\n' "$out" | grep -E "error:")
@@ -57,7 +58,7 @@ done
 # MSVC C2712 screen (clang does not enforce it): a function containing __try may not own
 # an object that needs unwinding. Flags __try functions that construct std:: objects or call
 # a function returning one by value.
-python3 - "$ROOT/src" "$ROOT/src/builtins" "$ROOT/src/builtins/titanlink" "$ROOT/src/builtins/voxel_bridge" "$ROOT/launcher" <<'PY' >> "$TMP"
+python3 - "$ROOT/src" "$ROOT/src/builtins" "$ROOT/plugins/titanlink" "$ROOT/plugins/voxel_bridge" "$ROOT/launcher" <<'PY' >> "$TMP"
 import os, re, sys
 src = {f: open(os.path.join(S, f), encoding="utf-8", errors="replace").read()
        for S in sys.argv[1:] for f in os.listdir(S) if f.endswith((".cpp", ".h"))}
