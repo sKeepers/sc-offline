@@ -1659,7 +1659,7 @@ static void EndScriptedContracts() {
         __try {
             const uintptr_t log = g_endMission ? MissionLogOf(ends[i].mission) : 0;
             Log("[contracts] the contract %s", !log ? "can't end (no mission log)" : action == 4 ? "completes" : action == 2 ? "fails" : "is abandoned");
-            if (log) g_endMission(log, ends[i].mission, action, 1, 0, "None", 0);
+            if (log) g_endMission(log, ends[i].mission, action, 1, 0, "Нет", 0);
             if (const int stopped = StopMissionModules(ends[i].mission, 2)) Log("[contracts] %d more of its modules stopped", stopped);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             Log("[contracts] fault while ending a contract its script finished");
@@ -1802,7 +1802,7 @@ static void Finish(Running& r) {
     const int reward = entry && g_totalReward ? g_totalReward(entry) : 0;
     g_objectiveStep = "EndMission";
     TakePayment(r.mission);
-    if (log) g_endMission(log, r.mission, 4, 1, 0, "None", 0);
+    if (log) g_endMission(log, r.mission, 4, 1, 0, "Нет", 0);
     const uintptr_t wallet = reward > 0 && g_updateBalance ? EntityComponent(player, "IWallet") : 0;
     g_objectiveStep = "paying";
     const bool paid = wallet && g_updateBalance(wallet, 1, reward);

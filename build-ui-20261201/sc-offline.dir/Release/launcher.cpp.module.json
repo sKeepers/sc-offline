@@ -1,0 +1,13 @@
+{
+    "version": 1,
+    "revision": 0,
+    "rules": [
+        {
+            "primary-output": "sc-offline.dir\\Release\\launcher.obj",
+            "outputs": [
+                "sc-offline.dir\\Release\\"
+            ],
+            "requires": []
+        }
+    ]
+}

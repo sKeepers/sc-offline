@@ -3,6 +3,7 @@
 #include "spawner.h"
 #include "menu.h"
 #include "builtins/builtin_store.h"
+#include "builtins/exploration_state.h"
 #include <share.h>
 #include <cctype>
 #include <algorithm>
@@ -23,7 +24,55 @@ static int            g_markCount = 0;
 static char           g_currentSystem[32] = "";
 static volatile LONG  g_placesVersion = 0;      // bumped whenever g_places changes
 
-enum ReqKind { Req_None, Req_Place, Req_Bookmark, Req_Save, Req_Delete, Req_Scan };
+struct StartupDestination {
+    uint32_t schema = 1;
+    int mode = 0; // 0 normal launcher start, 1 listed place, 2 exact foot position
+    TravelPlace place{};
+    float altitude = 1000;
+    Spot spot{};
+};
+static StartupDestination g_startup;
+static bool g_startupPending = false;
+static bool ValidStartup(const StartupDestination& s) {
+    if (s.schema != 1 || s.mode < 0 || s.mode > 2 || !exploration::ValidSpot(s.spot)) return false;
+    if (s.mode != 1) return s.mode != 2 || s.spot.n > 0;
+    return memchr(s.place.name, 0, sizeof(s.place.name)) && s.place.name[0] &&
+        memchr(s.place.entity, 0, sizeof(s.place.entity)) && s.place.entity[0] &&
+        memchr(s.place.system, 0, sizeof(s.place.system)) && memchr(s.place.body, 0, sizeof(s.place.body)) &&
+        std::isfinite(s.place.radius) && s.place.radius >= 0 && s.place.radius < 1e10 &&
+        s.place.kind >= Place_Planet && s.place.kind <= Place_Minor &&
+        std::isfinite(s.altitude) && s.altitude >= 100 && s.altitude <= 20000;
+}
+void Travel_LoadStartup() {
+    StartupDestination saved;
+    if (g_quantumStore && g_quantumStore.S().Get("startup.v1", saved) == SCO_OK) {
+        if (ValidStartup(saved)) g_startup = saved;
+        else Log("[travel-start] invalid startup record ignored");
+    }
+    g_startupPending = g_startup.mode != 0;
+    if (g_startupPending) { CancelDaymarStart(); SuppressSavedSpotAutostart(); }
+    Log("[travel-start] loaded mode=%d", g_startup.mode);
+}
+bool Travel_HasStartup() {
+    AcquireSRWLockShared(&g_travelLock);
+    const bool enabled = g_startup.mode != 0;
+    ReleaseSRWLockShared(&g_travelLock); return enabled;
+}
+void Travel_StartupDescription(char* out, size_t size) {
+    AcquireSRWLockShared(&g_travelLock);
+    if (g_startup.mode == 1) snprintf(out, size, "Старт: %s / %s", g_startup.place.system, g_startup.place.name);
+    else if (g_startup.mode == 2) snprintf(out, size, "Старт в сохранённой точке: %s", g_startup.spot.z[0].name);
+    else snprintf(out, size, "Старт: настройки лаунчера");
+    ReleaseSRWLockShared(&g_travelLock);
+}
+static void SaveStartup(const StartupDestination& destination) {
+    if (!ValidStartup(destination) || !g_quantumStore || g_quantumStore.S().Put("startup.v1", destination) != SCO_OK) {
+        SetMenuStatus("Не удалось сохранить стартовую точку. Предыдущая настройка оставлена."); return;
+    }
+    AcquireSRWLockExclusive(&g_travelLock); g_startup = destination; ReleaseSRWLockExclusive(&g_travelLock);
+    SetMenuStatus(destination.mode ? "Стартовая точка сохранена для следующего запуска. Автосохранение её не меняет." : "Выбор стартовой точки отключён. Следующий запуск использует настройки лаунчера.");
+}
+enum ReqKind { Req_None, Req_Place, Req_Bookmark, Req_Save, Req_Delete, Req_Scan, Req_StartPlace, Req_StartHere, Req_StartOff };
 static struct { int kind; TravelPlace place; float altitude; int index; char name[64]; } g_req;
 
 static void Queue(int kind, const TravelPlace* place = nullptr, float altitude = 0, int index = -1, const char* name = nullptr) {
@@ -42,6 +91,9 @@ void Travel_RequestBookmark(int index)                            { Queue(Req_Bo
 void Travel_RequestSaveBookmark(const char* name)                 { Queue(Req_Save, nullptr, 0, -1, name); }
 void Travel_RequestDeleteBookmark(int index)                      { Queue(Req_Delete, nullptr, 0, index); }
 void Travel_RequestScan()                                         { Queue(Req_Scan); }
+void Travel_RequestStartupPlace(const TravelPlace& p, float altitude) { Queue(Req_StartPlace, &p, altitude); }
+void Travel_RequestStartupHere() { Queue(Req_StartHere); }
+void Travel_RequestDisableStartup() { Queue(Req_StartOff); }
 
 int Travel_PlacesVersion() { return g_placesVersion; }
 
@@ -470,7 +522,7 @@ bool Travel_Scanning(float& progress) {
 }
 
 static void StartScan(DWORD now) {
-    if (g_scan.active) { SetMenuStatus("A scan is already running."); return; }
+    if (g_scan.active) { SetMenuStatus("Сканирование уже выполняется."); return; }
     g_scan = {};
     g_scan.active = true;
     g_scan.next = g_scan.lastHit = kStaticIdBase;
@@ -478,7 +530,7 @@ static void StartScan(DWORD now) {
     AcquireSRWLockShared(&g_travelLock);
     g_scan.newFrom = g_placeCount;
     ReleaseSRWLockShared(&g_travelLock);
-    SetMenuStatus("Scanning for places...");
+    SetMenuStatus("Поиск мест…");
 }
 
 // What the scan learns about one entity. Kept apart from the bookkeeping so the fenced reads have
@@ -486,7 +538,25 @@ static void StartScan(DWORD now) {
 struct Probe { bool zoneHost, ship; int depth; char name[96]; char systemZone[48]; };
 
 static bool ProbeEntity(uint64_t id, Probe& out) {
-    (void)id; out = {}; return false; // No private discovery fallback.
+    out = {};
+    __try {
+        const uintptr_t e = VCall<uintptr_t>(*g_tp.entitySystem, 0x120, id);
+        if (!e) return false;
+        const char* name = VCall<const char*>(e, 0x78);
+        strncpy_s(out.name, name ? name : "", _TRUNCATE);
+        const uintptr_t zone = VCall<uintptr_t>(e, 0x6E0);
+        if (!zone) return true;
+        out.zoneHost = true;
+        out.ship = EntityComponent(e, "IItemPortContainer") != 0;
+        const uintptr_t sys = SystemZoneOf(zone);
+        if (!sys || sys == zone) return true;
+        const char* sysName = ZoneName(sys);
+        strncpy_s(out.systemZone, sysName ? sysName : "", _TRUNCATE);
+        for (uintptr_t z = zone; z && z != sys && out.depth < 8; z = ZoneParent(z)) ++out.depth;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out.zoneHost = false;
+    }
+    return true;
 }
 
 static void FinishScan(DWORD now) {
@@ -511,19 +581,119 @@ static void FinishScan(DWORD now) {
     Log("[travel] scan: ids %llu..%llu, %d entities, %d zone hosts (%d ships skipped, %d too deep), %d new places, %.1f s",
         static_cast<unsigned long long>(kStaticIdBase), static_cast<unsigned long long>(g_scan.lastHit), g_scan.entities,
         g_scan.zones, g_scan.ships, g_scan.deep, n, (now - g_scan.start) / 1000.0);
-    SetMenuStatus("Scan finished: %d new place%s.", n, n == 1 ? "" : "s");
+    SetMenuStatus("Поиск завершён. Новых мест: %d%s.", n, "");
 }
 
 static void StepScan(DWORD now) {
-    (void)now; if (g_scan.active) { g_scan.active = false; SetMenuStatus("Legacy scan unavailable; use external quantum.scan for bounded observed metadata."); }
+    if (!g_scan.active) return;
+    for (uint64_t k = 0; k < kIdsPerTick; ++k) {
+        const uint64_t id = g_scan.next++;
+        Probe pr;
+        if (!ProbeEntity(id, pr)) continue;
+        g_scan.lastHit = id;
+        ++g_scan.entities;
+        if (!pr.zoneHost || !pr.name[0] || !pr.systemZone[0]) continue;
+        ++g_scan.zones;
+        if (pr.ship || _strnicmp(pr.name, "StreamingSOC", 12) == 0) { ++g_scan.ships; continue; }
+        if (pr.depth > 2) { ++g_scan.deep; continue; }
+        TravelPlace p = {};
+        if (!DescribeEntity(pr.name, p)) {
+            strncpy_s(p.name, pr.name, _TRUNCATE);
+            Underscores(p.name);
+            p.kind = IsMinorZone(pr.name) ? Place_Minor : Place_Other;
+        }
+        // Only names that say which system they're in (OOC_<system>_..., jumppoint_<system>_...,
+        // pyro2) teach us the system's name; P3_L2 and the like just take it from their zone.
+        if (p.system[0] && (_strnicmp(pr.name, "OOC_", 4) == 0 || _strnicmp(pr.name, "jumppoint_", 10) == 0))
+            LearnSystemName(pr.systemZone, p.system);
+        if (!p.system[0]) {
+            const char* known = KnownSystemName(pr.systemZone);
+            strncpy_s(p.system, known ? known : pr.systemZone, _TRUNCATE);
+        }
+        AcquireSRWLockExclusive(&g_travelLock);
+        AddPlace(p);
+        ReleaseSRWLockExclusive(&g_travelLock);
+    }
+    if (g_scan.next - g_scan.lastHit > kGiveUpGap || g_scan.next - kStaticIdBase > kMaxSpan) FinishScan(now);
 }
 
 // =============================================================================================
 // Going places
 // =============================================================================================
 
-static const char* GoToPlace(const TravelPlace& p, float altitude) {
-    (void)p; (void)altitude; return "Player relocation unavailable: G2 mutation is not approved; no private fallback";
+static struct { bool active; DWORD since; TravelPlace place; float altitude; Spot target; } g_arrival;
+
+// Snapshot named coordinates, never retain game pointers across ticks. Ancestors let
+// us confirm arrival even before the destination's own zone finishes streaming.
+static bool ArrivalSpot(uintptr_t zone, const double local[3], Spot& out) {
+    out = {};
+    __try {
+        double world[3];
+        LocalToWorld(zone, local, world);
+        int steps = 0;
+        for (uintptr_t z = zone; z && out.n < kMaxZoneDepth && steps++ < 64; z = ZoneParent(z)) {
+            const char* name = ZoneName(z);
+            if (!name || !*name) continue;
+            auto& frame = out.z[out.n];
+            if (z == zone) memcpy(frame.local, local, sizeof(frame.local));
+            else if (!WorldToLocal(z, world, frame.local)) continue;
+            strncpy_s(frame.name, name, _TRUNCATE);
+            ++out.n;
+        }
+        return out.n > 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { out = {}; return false; }
+}
+
+static const char* GoToPlace(const TravelPlace& p, float altitude, Spot& target) {
+    if (PlayerSeatLinkState() == 1)
+        return "— сначала выйдите из кресла. Эта кнопка перемещает персонажа; корабль остаётся на месте";
+    uintptr_t entity;
+    uint64_t id;
+    if (!FindEntityByNameEx(p.entity, entity, id))
+        return "isn't loaded - it may be in another system, or the name in the list is wrong (try the scan)";
+    uintptr_t zone = 0;
+    __try { zone = VCall<uintptr_t>(entity, 0x6E0); } __except (EXCEPTION_EXECUTE_HANDLER) { zone = 0; }
+    if (zone) {
+        // Planets and moons are zones of their own: arrive straight above the north pole.
+        double height = altitude;
+        if (p.radius > 0) height += p.radius;
+        else if (p.kind == Place_Planet) height = 9.0e6;      // radius unknown: well clear of even a gas giant
+        else if (p.kind == Place_Moon) height = 1.5e6;
+        else height = altitude < 2000 ? 2000 : altitude;
+        const double local[3] = { 0, 0, height };
+        if (!ArrivalSpot(zone, local, target)) return "— не удалось прочитать координаты назначения";
+        return TeleportIntoZone(zone, local);
+    }
+    if (!id) return "found, but it has no id to teleport to";
+    __try {
+        zone = VCall<uintptr_t>(entity, 0x6B8);
+        double local[3]; Vec3Out(entity, 0x2B8, local);
+        const double up = altitude < 50 ? altitude : 50;
+        const double r = sqrt(local[0]*local[0] + local[1]*local[1] + local[2]*local[2]);
+        if (r > 100000) for (int i=0; i<3; ++i) local[i] += local[i]/r*up;
+        else local[2] += up;
+        if (!zone || !ArrivalSpot(zone, local, target)) return "— не удалось прочитать координаты назначения";
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return "— ошибка чтения места назначения"; }
+    return TeleportToEntity(id, altitude < 50 ? altitude : 50);
+}
+
+static void CheckArrival(DWORD now) {
+    if (!g_arrival.active) return;
+    Spot here;
+    const bool sampled = CaptureCurrentSpot(here) == nullptr;
+    const double distance = sampled ? exploration::Distance(here, g_arrival.target) : -1;
+    if (distance >= 0 && std::isfinite(distance) && distance <= 150) {
+        g_arrival.active = false;
+        Log("[travel] arrival confirmed: %s, error=%.1f m", g_arrival.place.entity, distance);
+        if (g_arrival.place.radius > 0)
+            SetMenuStatus("Прибытие к %s подтверждено: %.0f м над расчётной поверхностью.", g_arrival.place.name, g_arrival.altitude);
+        else
+            SetMenuStatus("Прибытие к %s подтверждено. Радиус неизвестен; точка может быть далеко от поверхности.", g_arrival.place.name);
+    } else if (now - g_arrival.since >= 15000) {
+        g_arrival.active = false;
+        Log("[travel] arrival NOT confirmed: %s, distance=%.1f m, position_read=%d", g_arrival.place.entity, distance, sampled);
+        SetMenuStatus("Прибытие к %s не подтверждено. Выйдите из кресла и повторите; подробности в mod.log.", g_arrival.place.name);
+    }
 }
 
 static void HandleRequest(DWORD now) {
@@ -533,27 +703,44 @@ static void HandleRequest(DWORD now) {
     ReleaseSRWLockExclusive(&g_travelLock);
 
     switch (req.kind) {
+    case Req_StartPlace: {
+        StartupDestination start; start.mode = 1; start.place = req.place; start.altitude = req.altitude;
+        SaveStartup(start); break;
+    }
+    case Req_StartHere: {
+        if (PlayerSeatLinkState() != 0 || PlayerShipId()) {
+            SetMenuStatus("Для точной стартовой точки встаньте и выйдите из корабля. Кровать корабля пока не сохраняется."); break;
+        }
+        StartupDestination start; start.mode = 2;
+        if (const char* err = CaptureCurrentSpot(start.spot)) SetMenuStatus("Не удалось прочитать точку: %s", err);
+        else SaveStartup(start);
+        break;
+    }
+    case Req_StartOff: { SaveStartup(StartupDestination{}); break; }
     case Req_Place: {
-        if (const char* err = GoToPlace(req.place, req.altitude)) SetMenuStatus("%s %s.", req.place.name, err);
-        else if (req.place.radius > 0)
-            SetMenuStatus("Teleported to %s, %.0f m above the surface.", req.place.name, req.altitude);
-        else if (req.place.kind != Place_Other)
-            SetMenuStatus("Teleported to %s. Its size isn't known, so you're in orbit - fly in from here.", req.place.name);
-        else
-            SetMenuStatus("Teleported to %s.", req.place.name);
+        g_arrival = {};
+        if (const char* err = GoToPlace(req.place, req.altitude, g_arrival.target)) SetMenuStatus("%s %s.", req.place.name, err);
+        else {
+            g_arrival.active = true; g_arrival.since = now;
+            g_arrival.place = req.place; g_arrival.altitude = req.altitude;
+            Log("[travel] request sent: %s; waiting for actual player position", req.place.entity);
+            SetMenuStatus("Запрос к %s отправлен. Проверяю прибытие…", req.place.name);
+        }
         break;
     }
     case Req_Bookmark: {
+        g_arrival.active = false;
         if (req.index < 0 || req.index >= g_markCount) break;
+        if (PlayerSeatLinkState() == 1) { SetMenuStatus("Сначала выйдите из кресла: сохранённая точка перемещает персонажа, а не корабль."); break; }
         const TravelBookmark mark = g_marks[req.index];
-        if (const char* err = GoToSpot(g_markSpots[req.index], now, "bookmark")) SetMenuStatus("Can't go to '%s': %s.", mark.name, err);
-        else SetMenuStatus("Teleported to '%s'.", mark.name);
+        if (const char* err = GoToSpot(g_markSpots[req.index], now, "bookmark")) SetMenuStatus("Не удалось переместиться к «%s»: %s.", mark.name, err);
+        else SetMenuStatus("Перемещение к «%s» выполнено.", mark.name);
         break;
     }
     case Req_Save: {
         Spot s;
-        if (const char* err = CaptureCurrentSpot(s)) { SetMenuStatus("Couldn't save this spot: %s.", err); break; }
-        if (g_markCount >= kMaxBookmarks) { SetMenuStatus("You have %d saved spots; delete one first.", kMaxBookmarks); break; }
+        if (const char* err = CaptureCurrentSpot(s)) { SetMenuStatus("Не удалось сохранить точку: %s.", err); break; }
+        if (g_markCount >= kMaxBookmarks) { SetMenuStatus("Сохранено %d точек. Сначала удалите одну.", kMaxBookmarks); break; }
         TravelBookmark mark = {};
         SpotSystemName(s, mark.system, sizeof(mark.system));
         if (!mark.system[0]) strcpy_s(mark.system, "Unknown system");
@@ -565,7 +752,7 @@ static void HandleRequest(DWORD now) {
         ++g_markCount;
         ReleaseSRWLockExclusive(&g_travelLock);
         SaveBookmarks();
-        SetMenuStatus("Saved '%s' (%s).", mark.name, mark.system);
+        SetMenuStatus("Сохранено: «%s» (%s).", mark.name, mark.system);
         break;
     }
     case Req_Delete: {
@@ -577,7 +764,7 @@ static void HandleRequest(DWORD now) {
         --g_markCount;
         ReleaseSRWLockExclusive(&g_travelLock);
         SaveBookmarks();
-        SetMenuStatus("Deleted '%s'.", name);
+        SetMenuStatus("Удалено: «%s».", name);
         break;
     }
     case Req_Scan:
@@ -610,5 +797,36 @@ void ProcessTravel(DWORD now) {
         ReleaseSRWLockExclusive(&g_travelLock);
     }
     HandleRequest(now);
+    if (g_startupPending) {
+        static DWORD readyAt = 0, lastTry = 0;
+        uintptr_t actor = 0, entity = 0;
+        bool ready = false;
+        __try { ready = GetLocalPlayer(actor, entity); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        if (ready && !readyAt) readyAt = now;
+        if (ready && now - readyAt >= 120000) {
+            g_startupPending = false;
+            SetMenuStatus("Стартовая точка недоступна. Проверьте PU_All и загрузку места; настройка сохранена.");
+            Log("[travel-start] gave up after 120 seconds; destination retained");
+        } else if (ready && now - readyAt >= 10000 && now - lastTry >= 5000) {
+            lastTry = now;
+            if (PlayerSeatLinkState() == 1) {
+                const bool unlinked = UnseatEntityById(LocalPlayerEntityId());
+                Log("[travel-start] native delink requested=%d; retry after streaming", unlinked);
+            } else if (PlayerSeatLinkState() == 0) {
+                const char* err = nullptr;
+                g_arrival = {};
+                if (g_startup.mode == 1) err = GoToPlace(g_startup.place, g_startup.altitude, g_arrival.target);
+                else { g_arrival.target = g_startup.spot; err = GoToSpot(g_startup.spot, now, "startup"); }
+                if (!err) {
+                    g_startupPending = false; g_arrival.active = true; g_arrival.since = now;
+                    g_arrival.place = g_startup.place; g_arrival.altitude = g_startup.altitude;
+                    if (g_startup.mode == 2) { strcpy_s(g_arrival.place.name, "сохранённая стартовая точка"); strcpy_s(g_arrival.place.entity, "startup.spot"); }
+                    Log("[travel-start] request sent mode=%d; actual arrival pending", g_startup.mode);
+                    SetMenuStatus("Перемещение в стартовую точку отправлено. Проверяю прибытие…");
+                } else { Log("[travel-start] waiting: %s", err); SetMenuStatus("Ожидаю стартовую точку: %s", err); }
+            }
+        }
+    }
+    CheckArrival(now);
     StepScan(now);
 }

@@ -37,32 +37,6 @@ class StateTests(unittest.TestCase):
         self.assertEqual(snapshot['inventory'][0]['quantity'], 3)
         self.assertEqual(snapshot['ships'][0]['hangar_id'], 'demo-hangar')
 
-    def test_delete_requires_confirmation_version_and_preserves_history(self):
-        self.change('/demo', {})
-        op = 'd'*32
-        self.change('/bridge/reserve', {'ship_id':'demo-gladius','expected_version':1,'operation_id':op})
-        request = {'expected_version':1,'confirm_delete':True}
-        with self.assertRaises(Problem):
-            self.change('/ships/demo-gladius/delete', request)
-        self.change('/bridge/cancel', {'operation_id':op,'reason':'cancel test'})
-        for body in ({'expected_version':2,'confirm_delete':True}, {'expected_version':1}):
-            with self.assertRaises(Problem):
-                self.change('/ships/demo-gladius/delete', body)
-        result = self.store.mutate('/ships/demo-gladius/delete', request, 'delete-once')
-        self.assertEqual(result, self.store.mutate('/ships/demo-gladius/delete', request, 'delete-once'))
-        self.assertEqual(result['bridge_history'][0]['status'], 'cancelled')
-        self.assertEqual(self.store.snapshot()['ships'], [])
-        self.assertEqual(self.store.snapshot()['bridge_operations'], [])
-        self.assertIn('bridge_history', json.loads(self.store.snapshot()['events'][0]['details']))
-
-    def test_delete_deployed_is_refused(self):
-        self.change('/demo', {})
-        self.change('/ships/demo-gladius/transition', {'action':'deploy','expected_version':1})
-        with self.assertRaises(Problem) as error:
-            self.change('/ships/demo-gladius/delete', {'expected_version':2,'confirm_delete':True})
-        self.assertEqual(error.exception.status, 409)
-        self.assertEqual(len(self.store.snapshot()['ships']), 1)
-
     def test_exact_retry_credits_once_and_conflicting_retry_rejected(self):
         request = {'delta': 123, 'reason': 'test'}
         a = self.store.mutate('/wallet/adjust', request, 'retry')
@@ -209,18 +183,6 @@ class HttpTests(unittest.TestCase):
             self.assertIn(self.request('/api/v1/demo', 'POST', '{}', headers)[0], (401, 403))
         self.assertEqual(self.store.snapshot()['events'], [])
 
-    def test_testing_guide_navigation_without_credentials(self):
-        status,page,headers=self.request('/testing',headers={'Authorization':''})
-        self.assertEqual(status,200)
-        self.assertIn('text/html',headers['Content-Type'])
-        self.assertIn('Проверка игры'.encode(),page)
-        self.assertNotIn(b'a'*64,page)
-        self.assertIn(b'target="_blank"',page)
-        for path in ['/', '/tools']:
-            body=self.request(path)[1]
-            self.assertIn(b'href="/testing"',body)
-        self.assertEqual(self.request('/testing',headers={'Host':'evil.example'})[0],403)
-
     def test_json_validation_and_unknown_route(self):
         for body in ['{bad', '[]', '{"delta":NaN,"reason":"x"}']:
             self.assertEqual(self.request('/api/v1/wallet/adjust', 'POST', body)[0], 400)
@@ -238,10 +200,6 @@ class HttpTests(unittest.TestCase):
         self.assertTrue(body.startswith(b'SQLite format 3'))
 
     def test_bridge_protocol_and_reservation_confirmation(self):
-        status, body, _ = self.request('/api/v1/catalog')
-        self.assertEqual(status, 200)
-        self.assertIn('ships', json.loads(body))
-        self.assertEqual(self.request('/api/v1/catalog', headers={'Authorization':'Bearer wrong'})[0], 401)
         self.store.mutate('/demo', {}, 'seed')
         wire = self.request('/api/v1/bridge/fleet')[1].decode()
         self.assertTrue(wire.startswith('SCBRIDGE1\n'))

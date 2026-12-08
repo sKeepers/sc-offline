@@ -1,22 +1,21 @@
 #include "teleport.h"
 #include "menu.h"
+#include "spawner.h"
 #include "builtins/builtin_store.h"
 #include "sco/game/teleport.h"
 #include "sco/signatures.h"
-#include "sco/signature_registry.h"
 #include <cmath>
 #include <share.h>
 
 TeleportApi g_tp;
 
 // The addresses are sco-core's teleport.* signature rows (src/game/teleport_sigs.cpp: the scan
-// and checks this file used to do, moved byte for byte), resolved by the host before publication.
+// and checks this file used to do, moved byte for byte), resolved by ResolveAll in StartOffline.
 bool ResolveTeleportApi() {
     sco::game::TeleportAddrs a;
     if (!sco::game::TeleportAddresses(a)) {
         // to_camera holds the checks; the other rows only fail when it does.
-        const auto snapshot = sco::AcquireHostSignatureSnapshot();
-        const sco::SigResult* r = snapshot ? snapshot->Lookup("teleport.to_camera") : nullptr;
+        const sco::SigResult* r = sco::SigLookup("teleport.to_camera");
         Log("[tp] TeleportToCamera not found (teleport.to_camera %s: %s); teleport disabled",
             r ? sco::SigStateName(r->state) : "unknown", r && r->why ? r->why : "see [core] below");
         return false;
@@ -135,12 +134,12 @@ int ReadZoneChain(uintptr_t zone, ZoneFrame* out, int max) {
 static const char* CaptureSpot(Spot& s, double world[3]) {
     __try {
         uintptr_t actor, entity;
-        if (!GetLocalPlayer(actor, entity)) return "player not spawned";
+        if (!GetLocalPlayer(actor, entity)) return "персонаж ещё не появился";
         const uintptr_t zone = VCall<uintptr_t>(entity, 0x6B8);
-        if (!zone) return "not in a zone";
+        if (!zone) return "персонаж вне зоны";
         double local[3];
         Vec3Out(entity, 0x2B8, local);
-        if (!PositionLooksValid(local)) return "position out of range";
+        if (!PositionLooksValid(local)) return "координаты вне допустимого диапазона";
         LocalToWorld(zone, local, world);
         s.n = 0;
         for (uintptr_t z = zone; z && s.n < kMaxZoneDepth; z = ZoneParent(z)) {
@@ -154,7 +153,7 @@ static const char* CaptureSpot(Spot& s, double world[3]) {
         }
         return s.n ? nullptr : "zone has no name";
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return "fault while reading player";
+        return "ошибка чтения персонажа";
     }
 }
 
@@ -166,9 +165,19 @@ static int FindSavedZone(const Spot& s, uintptr_t entity, uintptr_t& zoneOut) {
         chain[n] = z;
         names[n++] = ZoneName(z);
     }
-    for (int i = 0; i < s.n; ++i)
+    for (int i = 0; i < s.n; ++i) {
         for (int k = 0; k < n; ++k)
             if (names[k] && strcmp(names[k], s.z[i].name) == 0) { zoneOut = chain[k]; return i; }
+        // Resolve a stable loaded zone host by name, never a persisted streaming ID.
+        uintptr_t host = 0; uint64_t id = 0;
+        if (_strnicmp(s.z[i].name, "SolarSystem", 11) != 0 && FindEntityByNameEx(s.z[i].name, host, id)) {
+            const uintptr_t z = VCall<uintptr_t>(host, 0x6E0);
+            const char* name = z ? ZoneName(z) : nullptr;
+            if (name && !strcmp(name, s.z[i].name) && SystemZoneOf(z) && ZoneId(z) && ZoneFromId(ZoneId(z)) == z) {
+                zoneOut = z; return i;
+            }
+        }
+    }
     return -1;
 }
 
@@ -182,11 +191,71 @@ static int SavedZoneLevel(const Spot& s) {
 }
 
 static const char* TeleportToSpot(const Spot& s, int& level) {
-    (void)s; level = -1; return "Player relocation unavailable: G2 mutation is not approved; no private fallback";
+    if (!s.n) return "нет сохранённой точки";
+    __try {
+        uintptr_t actor, entity, zone = 0;
+        if (!GetLocalPlayer(actor, entity)) return "персонаж ещё не появился";
+        level = FindSavedZone(s, entity, zone);
+        if (level < 0) return "точка в другой зоне, на другой планете или в другой системе";
+        if (level > 0 && !ZoneParent(zone)) return kOtherSystem;
+        const uint64_t zoneId = ZoneId(zone);
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "ID зоны не соответствует найденной зоне";
+        const double* local = s.z[level].local;
+        double world[3];
+        LocalToWorld(zone, local, world);
+        alignas(16) uint8_t params[0x80] = {};
+        *reinterpret_cast<uint64_t*>(params + 0x00) = zoneId;
+        reinterpret_cast<double*>(params + 0x08)[3] = 1.0;
+        memcpy(params + 0x28, local, 3 * sizeof(double));
+        *reinterpret_cast<double*>(params + 0x40) = 1.0;
+        memcpy(params + 0x48, world, sizeof(world));
+        reinterpret_cast<float*>(params + 0x60)[3] = 1.0f;
+        params[0x7D] = level > 0;
+        const uintptr_t comp = VCall<uintptr_t>(actor, 0x9D8);
+        if (!comp) return "компонент телепортации не найден";
+        VCall<void>(comp, 0x158, params);
+        return nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return "ошибка телепортации";
+    }
 }
 
 const char* TeleportToEntity(uint64_t entityId, double up) {
-    (void)entityId; (void)up; return "Player relocation unavailable: G2 mutation is not approved; no private fallback";
+    __try {
+        uintptr_t actor, entity;
+        if (!GetLocalPlayer(actor, entity)) return "персонаж ещё не появился";
+        const uintptr_t es = *g_tp.entitySystem;
+        const uintptr_t target = es && entityId ? VCall<uintptr_t>(es, 0x120, entityId) : 0;
+        if (!target) return "объект не найден или ещё не загружен";
+        const uintptr_t zone = VCall<uintptr_t>(target, 0x6B8);
+        if (!zone) return "объект вне зоны";
+        const uint64_t zoneId = ZoneId(zone);
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "ID зоны не соответствует найденной зоне";
+        double local[3];
+        Vec3Out(target, 0x2B8, local);
+        const double r = sqrt(Dot(local, local));
+        if (r > 100000.0) for (int i = 0; i < 3; ++i) local[i] += local[i] / r * up;
+        else local[2] += up;
+        if (!PositionLooksValid(local)) return "координаты вне допустимого диапазона";
+        double world[3];
+        LocalToWorld(zone, local, world);
+        alignas(16) uint8_t params[0x80] = {};
+        *reinterpret_cast<uint64_t*>(params + 0x00) = zoneId;
+        reinterpret_cast<double*>(params + 0x08)[3] = 1.0;
+        memcpy(params + 0x28, local, 3 * sizeof(double));
+        *reinterpret_cast<double*>(params + 0x40) = 1.0;
+        memcpy(params + 0x48, world, sizeof(world));
+        reinterpret_cast<float*>(params + 0x60)[3] = 1.0f;
+        params[0x7D] = 1;
+        const uintptr_t comp = VCall<uintptr_t>(actor, 0x9D8);
+        if (!comp) return "компонент телепортации не найден";
+        VCall<void>(comp, 0x158, params);
+        Log("[tp] to entity %llu in '%s' (%.0f, %.0f, %.0f)", static_cast<unsigned long long>(entityId), ZoneName(zone),
+            local[0], local[1], local[2]);
+        return nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return "ошибка телепортации";
+    }
 }
 
 static bool SpotFilePath(char* path, DWORD n) {
@@ -311,11 +380,46 @@ const char* CaptureCurrentSpot(Spot& s) {
 }
 
 bool SaveSpotHere(const char* why, char* reply, size_t n) {
-    (void)why; snprintf(reply, n, "Quick save unavailable: G2 consumer is held in REFUSE mode"); return false;
+    Spot s;
+    double world[3] = {};
+    if (const char* err = CaptureSpot(s, world)) {
+        Log("[tp] %s save failed: %s", why, err);
+        snprintf(reply, n, "Couldn't save the spot: %s", err);
+        return false;
+    }
+    const bool stored = g_teleportStore && StoreSpot(s, 0);
+    if (!stored && !SaveSpot(s)) {
+        Log("[tp] %s: could not write the spawn file (SC_OFFLINE_SPAWN_FILE)", why);
+        snprintf(reply, n, "Couldn't write the spawn file (SC_OFFLINE_SPAWN_FILE)");
+        return false;
+    }
+    g_spot = s;
+    char chain[512];
+    DescribeChain(s, chain, sizeof(chain));
+    Log("[tp] %s saved spot: '%s' pos (%.2f, %.2f, %.2f) m; zones: %s; in %s", why, s.z[0].name,
+        s.z[0].local[0], s.z[0].local[1], s.z[0].local[2], chain, stored ? "storage" : "spawn.txt");
+    snprintf(reply, n, "Saved spot: '%s' pos (%.2f, %.2f, %.2f) m; zones: %s", s.z[0].name,
+             s.z[0].local[0], s.z[0].local[1], s.z[0].local[2], chain);
+    return true;
 }
 
 bool GoToSavedSpot(const char* why, char* reply, size_t n) {
-    (void)why; snprintf(reply, n, "Player relocation unavailable: G2 mutation is not approved; no private fallback"); return false;
+    if (!g_spot.n) {
+        Log("[tp] %s: no saved spot yet (stand somewhere and press F7)", why);
+        snprintf(reply, n, "No saved spot yet (stand somewhere and press F7)");
+        return false;
+    }
+    if (const char* err = GoToSpot(g_spot, GetTickCount(), why)) {
+        Log("[tp] %s teleport failed: %s", why, err);
+        SetMenuStatus("%s: %s.", why, err);
+        snprintf(reply, n, "%s", err);
+        return false;
+    }
+    if (g_refineLevel > 0)
+        snprintf(reply, n, "Teleported via '%s' (waiting for '%s' to stream in)", g_spot.z[g_refineLevel].name, g_spot.z[0].name);
+    else
+        snprintf(reply, n, "Teleported to saved spot in '%s'", g_spot.z[0].name);
+    return true;
 }
 
 static void SystemFromZoneName(const char* name, char* out, size_t n) {
@@ -361,11 +465,41 @@ uintptr_t SystemZoneOf(uintptr_t zone) {
 }
 
 const char* TeleportIntoZone(uintptr_t zone, const double local[3]) {
-    (void)zone; (void)local; return "Player relocation unavailable: G2 mutation is not approved; no private fallback";
+    if (!zone) return "зона не найдена";
+    if (!PositionLooksValid(local)) return "координаты вне допустимого диапазона";
+    __try {
+        uintptr_t actor, entity;
+        if (!GetLocalPlayer(actor, entity)) return "персонаж ещё не появился";
+        const uintptr_t mine = SystemZoneOf(VCall<uintptr_t>(entity, 0x6B8));
+        const uintptr_t theirs = SystemZoneOf(zone);
+        if (!theirs) return "целевая система не загружена; используйте boot_map = PU_All";
+        if (PlayerSeatLinkState() != 0) return "сначала выйдите из кровати или кресла";
+        if (mine && mine != theirs) Log("[tp] cross-system request to loaded zone '%s'", ZoneName(zone));
+        const uint64_t zoneId = ZoneId(zone);
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "ID зоны не соответствует найденной зоне";
+        double world[3];
+        LocalToWorld(zone, local, world);
+        alignas(16) uint8_t params[0x80] = {};
+        *reinterpret_cast<uint64_t*>(params + 0x00) = zoneId;
+        reinterpret_cast<double*>(params + 0x08)[3] = 1.0;
+        memcpy(params + 0x28, local, 3 * sizeof(double));
+        *reinterpret_cast<double*>(params + 0x40) = 1.0;
+        memcpy(params + 0x48, world, sizeof(world));
+        reinterpret_cast<float*>(params + 0x60)[3] = 1.0f;
+        params[0x7D] = 1;
+        const uintptr_t comp = VCall<uintptr_t>(actor, 0x9D8);
+        if (!comp) return "компонент телепортации не найден";
+        VCall<void>(comp, 0x158, params);
+        Log("[tp] into zone '%s' at (%.0f, %.0f, %.0f)", ZoneName(zone), local[0], local[1], local[2]);
+        return nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return "ошибка телепортации";
+    }
 }
 
 static bool g_spotLoadPending = false;   // LoadSavedSpot ran; the first TeleportTick loads the spot
 static bool g_startingOverDaymar = false;
+void SuppressSavedSpotAutostart() { g_startingOverDaymar = true; g_autoTeleportPending = false; }
 
 // Called before the host kit starts, so the built-in's storage isn't open yet: the spot is loaded
 // on the first TeleportTick, after the teleport built-in has loaded (or failed to).
@@ -418,5 +552,40 @@ static void LoadSpotNow() {
 }
 
 void TeleportTick(DWORD now) {
-    (void)now; // External teleport owns read/state commands; no host fallback or auto-relocation.
+    if (g_spotLoadPending) {
+        g_spotLoadPending = false;
+        LoadSpotNow();
+    }
+    // F7 and F8 are the teleport built-in's hotkeys (sco.ui), dispatched by hotkeys.cpp.
+    if (g_autoTeleportPending) {
+        uintptr_t actor, entity;
+        bool ready = false;
+        __try { ready = GetLocalPlayer(actor, entity); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        if (!ready) { g_playerReadySince = 0; return; }
+        if (!g_playerReadySince) g_playerReadySince = now;
+        if (now - g_playerReadySince < 8000) return;
+        static DWORD lastTry = 0;
+        if (now - lastTry < 2000) return;
+        lastTry = now;
+        const char* err = GoToSpot(g_spot, now, "spawned");
+        if (!err) g_autoTeleportPending = false;
+        else if (err == kOtherSystem || now - g_playerReadySince > 120000) { g_autoTeleportPending = false; Log("[tp] auto-teleport gave up: %s", err); }
+    }
+
+    if (g_refineLevel > 0) {
+        static DWORD lastCheck = 0;
+        if (now - lastCheck < 1000) return;
+        lastCheck = now;
+        const int level = SavedZoneLevel(g_refineSpot);
+        if (level >= 0 && level < g_refineLevel) {
+            int got = -1;
+            if (TeleportToSpot(g_refineSpot, got)) { g_refineLevel = 0; return; }
+            g_refineLevel = got;
+            if (got == 0) Log("[tp] '%s' streamed in -> exact spot", g_refineSpot.z[0].name);
+        } else if (now - g_refineSince > 60000) {
+            Log("[tp] '%s' did not stream in within 60 s; stayed in '%s' (F8 = retry)", g_refineSpot.z[0].name,
+                g_refineSpot.z[g_refineLevel].name);
+            g_refineLevel = 0;
+        }
+    }
 }

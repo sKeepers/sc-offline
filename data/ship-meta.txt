@@ -1,0 +1,1111 @@
+# class | manufacturer | type (ru) | model — display metadata for the flight profile picker.
+# Generated from server/ship-groups.json (RSI ship matrix snapshot 2026-10-15).
+AEGS_Avenger_Stalker | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_Advocacy | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_BH | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_CIV | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_CIV_LowFuel | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_CRIM | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_PIR | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_SEC_Crusader | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Stalker_PU_AI_SEC_Microtech | Aegis | Боевые | Avenger Stalker
+AEGS_Avenger_Titan | Aegis | Транспортные | Avenger Titan
+AEGS_Avenger_Titan_AI_Template | Aegis | Транспортные | Avenger Titan
+AEGS_Avenger_Titan_PU_AI_CIV | Aegis | Транспортные | Avenger Titan
+AEGS_Avenger_Titan_PU_AI_CRIM | Aegis | Транспортные | Avenger Titan
+AEGS_Avenger_Titan_PU_AI_FF | Aegis | Транспортные | Avenger Titan
+AEGS_Avenger_Titan_Renegade | Aegis | Транспортные | Avenger Titan Renegade
+AEGS_Avenger_Titan_Renegade_PU_AI_CIV | Aegis | Транспортные | Avenger Titan Renegade
+AEGS_Avenger_Titan_Renegade_PU_AI_CRIM | Aegis | Транспортные | Avenger Titan Renegade
+AEGS_Avenger_Titan_Renegade_Unmanned_FF | Aegis | Транспортные | Avenger Titan Renegade
+AEGS_Avenger_Titan_Renegade_Unmanned_Salvage | Aegis | Транспортные | Avenger Titan Renegade
+AEGS_Avenger_Warlock | Aegis | Боевые | Avenger Warlock
+AEGS_Avenger_Warlock_PU_AI_CIV | Aegis | Боевые | Avenger Warlock
+AEGS_Avenger_Warlock_PU_AI_CRIM | Aegis | Боевые | Avenger Warlock
+AEGS_Eclipse | Aegis | Боевые | Eclipse
+AEGS_Eclipse_AI_Override | Aegis | Боевые | Eclipse
+AEGS_Eclipse_BIS2950 | Aegis | Боевые | Eclipse
+AEGS_Eclipse_BMBRCK_S03_TEST | Aegis | Не определён | 
+AEGS_Eclipse_BMBRCK_S05_TEST | Aegis | Не определён | 
+AEGS_Eclipse_BMBRCK_S10_TEST | Aegis | Не определён | 
+AEGS_Eclipse_PU_AI_CIV | Aegis | Боевые | Eclipse
+AEGS_Eclipse_PU_AI_CRIM | Aegis | Боевые | Eclipse
+AEGS_Eclipse_PU_AI_UEE | Aegis | Боевые | Eclipse
+AEGS_Eclipse_Unmanned_Salvage | Aegis | Боевые | Eclipse
+AEGS_Gladius | Aegis | Боевые | Gladius
+AEGS_Gladius_AI_Super | Aegis | Боевые | Gladius
+AEGS_Gladius_AI_Super_CIV | Aegis | Боевые | Gladius
+AEGS_Gladius_AI_Super_CRIM | Aegis | Боевые | Gladius
+AEGS_Gladius_Dunlevy | Aegis | Не определён | 
+AEGS_Gladius_EA_AI_PIR | Aegis | Боевые | Gladius
+AEGS_Gladius_EA_AI_PIR_Elite | Aegis | Боевые | Gladius
+AEGS_Gladius_PIR | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_CFP | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_CIV | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_CRIM | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_CRIM_IK | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_HH | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_SEC | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_SEC_HurstonDynamics | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_UEE | Aegis | Боевые | Gladius
+AEGS_Gladius_PU_AI_Xenothreat | Aegis | Боевые | Gladius
+AEGS_Gladius_Template | Aegis | Боевые | Gladius
+AEGS_Gladius_Unmanned_Fleetweek2024 | Aegis | Боевые | Gladius
+AEGS_Gladius_Unmanned_Restoration | Aegis | Боевые | Gladius
+AEGS_Gladius_Unmanned_Salvage | Aegis | Боевые | Gladius
+AEGS_Gladius_Valiant | Aegis | Боевые | Gladius Valiant
+AEGS_Gladius_Valiant_PU_AI_CIV | Aegis | Боевые | Gladius Valiant
+AEGS_Gladius_Valiant_PU_AI_CRIM | Aegis | Боевые | Gladius Valiant
+AEGS_Hammerhead | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_AI_Super | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_AI_Super_CIV | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_AI_Super_CRIM | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_AI_Template_ShipBoarded | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_EA_AI_PIR | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_AI_Template | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_AI_Template_ShipBoarded | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_EA_AI_PIR | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_PU_AI_CIV | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_PU_AI_CRIM | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_PU_AI_NT | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_PU_AI_NT_QIG | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_PU_AI_UEE | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_PU_AI_Xenothreat | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_Unmanned_NineTails | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_Unmanned_Salvage | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_GS_Unmanned_Template | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_PU_AI_CIV | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_PU_AI_CRIM | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_PU_AI_NT | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_PU_AI_NT_QIG | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_PU_AI_UEE | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_PU_AI_Xenothreat | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_Showdown | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_Unmanned_NineTails | Aegis | Боевые | Hammerhead
+AEGS_Hammerhead_Unmanned_Salvage | Aegis | Боевые | Hammerhead
+AEGS_Idris_M | Aegis | Боевые | Idris-M
+AEGS_Idris_M_AI_Super | Aegis | Боевые | Idris-M
+AEGS_Idris_M_AI_Super_CIV | Aegis | Боевые | Idris-M
+AEGS_Idris_M_AI_Super_Crim | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_AOS | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_FF_BoardedCombat | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_GenCrim_BoardedCombat | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_NT | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_NT_NoInterior | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_UEE | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_UEE_NoInterior | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_Xenothreat | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_Xenothreat_BoardedCombat | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_AI_Xenothreat_NoneBoarded | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_GameMaster | Aegis | Боевые | Idris-M
+AEGS_Idris_M_PU_Invictus | Aegis | Боевые | Idris-M
+AEGS_Idris_P | Aegis | Боевые | Idris-P
+AEGS_Idris_P_AI_Super | Aegis | Боевые | Idris-P
+AEGS_Idris_P_AI_Super_CIV | Aegis | Боевые | Idris-P
+AEGS_Idris_P_AI_Super_CRIM | Aegis | Боевые | Idris-P
+AEGS_Idris_P_Collector_Military | Aegis | Не определён | 
+AEGS_Idris_P_FW_25 | Aegis | Не определён | 
+AEGS_Idris_P_PU_AI_CRIM | Aegis | Боевые | Idris-P
+AEGS_Idris_P_PU_AI_UEE | Aegis | Боевые | Idris-P
+AEGS_Idris_P_TSG | Aegis | Не определён | 
+AEGS_Javelin | Aegis | Боевые | Javelin
+AEGS_Javelin_PU_AI_UEE | Aegis | Боевые | Javelin
+AEGS_Javelin_PU_AI_UEE_FleetWeek | Aegis | Боевые | Javelin
+AEGS_Javelin_PU_AI_UEE_FleetWeek_2021 | Aegis | Боевые | Javelin
+AEGS_Reclaimer | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_AI_CIV_ShipBoarded | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_AI_CIV_ShipBoarded_NoCargo | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_AI_Template_ShipBoarded | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_BIS2024_Temp | Aegis | Не определён | 
+AEGS_Reclaimer_PU_AI_CIV | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_PU_AI_CIV_DEF | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_PU_AI_CRIM | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_PU_AI_NineTails | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_PU_Hijacked | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_PU_Hijacked_A | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_PU_Hijacked_b | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_PU_Hijacked_c | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_Showdown | Aegis | Промышленные | Reclaimer
+AEGS_Reclaimer_Teach | Aegis | Не определён | 
+AEGS_Reclaimer_Unmanned_Salvage | Aegis | Промышленные | Reclaimer
+AEGS_Redeemer | Aegis | Боевые | Redeemer
+AEGS_Redeemer_PU_AI_CIV | Aegis | Боевые | Redeemer
+AEGS_Redeemer_PU_AI_CRIM | Aegis | Боевые | Redeemer
+AEGS_Redeemer_Unmanned_Salvage | Aegis | Боевые | Redeemer
+AEGS_Retaliator | Aegis | Боевые | Retaliator
+AEGS_Retaliator_PU_AI_CRIM | Aegis | Боевые | Retaliator
+AEGS_Retaliator_PU_AI_MTS | Aegis | Боевые | Retaliator
+AEGS_Retaliator_PU_AI_UEE | Aegis | Боевые | Retaliator
+AEGS_Retaliator_Unmanned_Salvage | Aegis | Боевые | Retaliator
+AEGS_Sabre | Aegis | Боевые | Sabre
+AEGS_Sabre_Comet | Aegis | Боевые | Sabre Comet
+AEGS_Sabre_Comet_PU_AI_CIV | Aegis | Боевые | Sabre Comet
+AEGS_Sabre_Comet_PU_AI_CRIM | Aegis | Боевые | Sabre Comet
+AEGS_Sabre_Comet_PU_AI_UEE | Aegis | Боевые | Sabre Comet
+AEGS_Sabre_Firebird | Aegis | Боевые | Sabre Firebird
+AEGS_Sabre_Firebird_AI_Template | Aegis | Боевые | Sabre Firebird
+AEGS_Sabre_Firebird_Collector_Milt | Aegis | Не определён | 
+AEGS_Sabre_Firebird_PU_AI_CIV | Aegis | Боевые | Sabre Firebird
+AEGS_Sabre_Firebird_PU_AI_CRIM | Aegis | Боевые | Sabre Firebird
+AEGS_Sabre_Firebird_PU_AI_FF | Aegis | Боевые | Sabre Firebird
+AEGS_Sabre_PU_AI_CIV | Aegis | Боевые | Sabre
+AEGS_Sabre_PU_AI_CRIM | Aegis | Боевые | Sabre
+AEGS_Sabre_PU_AI_SEC_BlacJac | Aegis | Боевые | Sabre
+AEGS_Sabre_PU_AI_SEC_Hurston | Aegis | Боевые | Sabre
+AEGS_Sabre_PU_AI_UEE | Aegis | Боевые | Sabre
+AEGS_Sabre_PU_AI_Xenothreat | Aegis | Боевые | Sabre
+AEGS_Sabre_Peregrine | Aegis | Гоночные | Sabre Peregrine
+AEGS_Sabre_Peregrine_Collector_Competition | Aegis | Не определён | 
+AEGS_Sabre_Peregrine_PU_AI_CIV | Aegis | Гоночные | Sabre Peregrine
+AEGS_Sabre_Peregrine_PU_AI_CRIM | Aegis | Гоночные | Sabre Peregrine
+AEGS_Sabre_Raven | Aegis | Боевые | Sabre Raven
+AEGS_Sabre_Raven_EX | Aegis | Боевые | Sabre Raven EX
+AEGS_Sabre_Raven_PU_AI_CIV | Aegis | Боевые | Sabre Raven
+AEGS_Sabre_Raven_PU_AI_CRIM | Aegis | Боевые | Sabre Raven
+AEGS_Sabre_Unmanned_Salvage | Aegis | Боевые | Sabre
+AEGS_Tiburon | Aegis | Боевые | Tiburon
+AEGS_Tiburon_PU_AI_CIV | Aegis | Боевые | Tiburon
+AEGS_Tiburon_PU_AI_CRIM | Aegis | Боевые | Tiburon
+AEGS_Vanguard | Aegis | Не определён | 
+AEGS_Vanguard_EA_AI_PIR | Aegis | Не определён | 
+AEGS_Vanguard_Harbinger | Aegis | Боевые | Vanguard Harbinger
+AEGS_Vanguard_Harbinger_PU_AI_CIV | Aegis | Боевые | Vanguard Harbinger
+AEGS_Vanguard_Harbinger_PU_AI_CRIM | Aegis | Боевые | Vanguard Harbinger
+AEGS_Vanguard_Harbinger_Unmanned_Salvage | Aegis | Боевые | Vanguard Harbinger
+AEGS_Vanguard_Hoplite | Aegis | Боевые | Vanguard Hoplite
+AEGS_Vanguard_Hoplite_PU_AI_CIV | Aegis | Боевые | Vanguard Hoplite
+AEGS_Vanguard_Hoplite_PU_AI_CRIM | Aegis | Боевые | Vanguard Hoplite
+AEGS_Vanguard_Hoplite_Unmanned_Salvage | Aegis | Боевые | Vanguard Hoplite
+AEGS_Vanguard_PU_AI_CIV | Aegis | Не определён | 
+AEGS_Vanguard_PU_AI_CRIM | Aegis | Не определён | 
+AEGS_Vanguard_PU_AI_SEC_BlacJac | Aegis | Не определён | 
+AEGS_Vanguard_PU_AI_SEC_Crusader | Aegis | Не определён | 
+AEGS_Vanguard_PU_AI_SEC_Hurston | Aegis | Не определён | 
+AEGS_Vanguard_PU_AI_UEE | Aegis | Не определён | 
+AEGS_Vanguard_PU_AI_Xenothreat | Aegis | Не определён | 
+AEGS_Vanguard_Sentinel | Aegis | Боевые | Vanguard Sentinel
+AEGS_Vanguard_Sentinel_PU_AI_CIV | Aegis | Боевые | Vanguard Sentinel
+AEGS_Vanguard_Sentinel_PU_AI_CRIM | Aegis | Боевые | Vanguard Sentinel
+AEGS_Vanguard_Sentinel_Unmanned_Salvage | Aegis | Боевые | Vanguard Sentinel
+AEGS_Vanguard_Unmanned_Salvage | Aegis | Не определён | 
+ANVL_Arrow | Anvil | Боевые | Arrow
+ANVL_Arrow_PU_AI_CIV | Anvil | Боевые | Arrow
+ANVL_Arrow_PU_AI_CRIM | Anvil | Боевые | Arrow
+ANVL_Arrow_PU_AI_CRIM_Distortion | Anvil | Боевые | Arrow
+ANVL_Arrow_PU_AI_FF | Anvil | Боевые | Arrow
+ANVL_Arrow_PU_AI_SEC_BlacJac | Anvil | Боевые | Arrow
+ANVL_Arrow_PU_AI_Xenothreat | Anvil | Боевые | Arrow
+ANVL_Arrow_Unmanned_Salvage | Anvil | Боевые | Arrow
+ANVL_Asgard | Anvil | Боевые | Asgard
+ANVL_Asgard_Collector_Military | Anvil | Не определён | 
+ANVL_Asgard_PU_AI_CIV | Anvil | Боевые | Asgard
+ANVL_Asgard_PU_AI_CRIM | Anvil | Боевые | Asgard
+ANVL_Ballista | Anvil | Боевые | Ballista 
+ANVL_Ballista_Dunestalker | Anvil | Боевые | Anvil Ballista Dunestalker
+ANVL_Ballista_EA_Outlaw | Anvil | Боевые | Ballista 
+ANVL_Ballista_EA_UEE | Anvil | Боевые | Ballista 
+ANVL_Ballista_PU_AI_NT | Anvil | Боевые | Ballista 
+ANVL_Ballista_Snowblind | Anvil | Боевые | Anvil Ballista Snowblind
+ANVL_C8R_Pisces | Anvil | Поддержка | C8R Pisces
+ANVL_C8R_Pisces_FW22NFZ | Anvil | Не определён | 
+ANVL_C8R_Pisces_PU_AI_CIV | Anvil | Поддержка | C8R Pisces
+ANVL_C8R_Pisces_PU_AI_CRIM | Anvil | Поддержка | C8R Pisces
+ANVL_C8X_Pisces_Expedition | Anvil | Исследовательские | C8X Pisces Expedition 
+ANVL_C8X_Pisces_Expedition_PU_AI_CIV | Anvil | Исследовательские | C8X Pisces Expedition 
+ANVL_C8X_Pisces_Expedition_PU_AI_CRIM | Anvil | Исследовательские | C8X Pisces Expedition 
+ANVL_C8_Pisces | Anvil | Исследовательские | C8 Pisces
+ANVL_C8_Pisces_PU_AI_CIV | Anvil | Исследовательские | C8 Pisces
+ANVL_C8_Pisces_PU_AI_CRIM | Anvil | Исследовательские | C8 Pisces
+ANVL_C8_Pisces_Tutorial | Anvil | Не определён | 
+ANVL_Carrack | Anvil | Исследовательские | Carrack
+ANVL_Carrack_AI_Template_ShipBoarded | Anvil | Исследовательские | Carrack
+ANVL_Carrack_BIS2950 | Anvil | Исследовательские | Carrack
+ANVL_Carrack_Expedition | Anvil | Исследовательские | Carrack Expedition
+ANVL_Carrack_PU_AI_CIV | Anvil | Исследовательские | Carrack
+ANVL_Carrack_PU_AI_CIV_DEF | Anvil | Исследовательские | Carrack
+ANVL_Carrack_PU_AI_CRIM | Anvil | Исследовательские | Carrack
+ANVL_Carrack_Unmanned_Salvage | Anvil | Исследовательские | Carrack
+ANVL_Centurion | Anvil | Боевые | Centurion
+ANVL_Centurion_AI_NineTails | Anvil | Боевые | Centurion
+ANVL_Gladiator | Anvil | Боевые | Gladiator
+ANVL_Gladiator_BMBRCK_S03_TEST | Anvil | Не определён | 
+ANVL_Gladiator_BMBRCK_S05_TEST | Anvil | Не определён | 
+ANVL_Gladiator_PU_AI_CIV | Anvil | Боевые | Gladiator
+ANVL_Gladiator_PU_AI_CRIM | Anvil | Боевые | Gladiator
+ANVL_Gladiator_PU_AI_UEE | Anvil | Боевые | Gladiator
+ANVL_Hawk | Anvil | Боевые | Hawk
+ANVL_Hawk_AI_Override | Anvil | Боевые | Hawk
+ANVL_Hawk_PU_AI_BH | Anvil | Боевые | Hawk
+ANVL_Hawk_PU_AI_CIV | Anvil | Боевые | Hawk
+ANVL_Hawk_PU_AI_CRIM | Anvil | Боевые | Hawk
+ANVL_Hawk_PU_AI_FF | Anvil | Боевые | Hawk
+ANVL_Hornet_F7A_AI_Super_CIV | Anvil | Боевые | F7A Hornet Mk I
+ANVL_Hornet_F7A_AI_Super_Crim | Anvil | Боевые | F7A Hornet Mk I
+ANVL_Hornet_F7A_MK1 | Anvil | Боевые | F7A Hornet Mk I
+ANVL_Hornet_F7A_Mk1_PU_AI_FF | Anvil | Боевые | F7A Hornet Mk I
+ANVL_Hornet_F7A_Mk1_PU_AI_UEE | Anvil | Боевые | F7A Hornet Mk I
+ANVL_Hornet_F7A_Mk2 | Anvil | Боевые | F7A Hornet Mk II
+ANVL_Hornet_F7A_Mk2_Exec_Military | Anvil | Не определён | 
+ANVL_Hornet_F7A_Mk2_Exec_Stealth | Anvil | Не определён | 
+ANVL_Hornet_F7A_PU_AI_UEE | Anvil | Боевые | F7A Hornet Mk I
+ANVL_Hornet_F7C | Anvil | Боевые | F7C Hornet Mk I
+ANVL_Hornet_F7CM | Anvil | Боевые | F7C-M Super Hornet Mk I
+ANVL_Hornet_F7CM_AI_EA_Advocacy | Anvil | Боевые | F7C-M Super Hornet Mk I
+ANVL_Hornet_F7CM_AI_EA_Advocacy_Stunt | Anvil | Боевые | F7C-M Super Hornet Mk I
+ANVL_Hornet_F7CM_AI_EA_Advocacy_Stunt_Leader | Anvil | Боевые | F7C-M Super Hornet Mk I
+ANVL_Hornet_F7CM_Heartseeker | Anvil | Не определён | 
+ANVL_Hornet_F7CM_Mk2 | Anvil | Боевые | F7C-M Super Hornet Mk II 
+ANVL_Hornet_F7CM_Mk2_Heartseeker | Anvil | Не определён | 
+ANVL_Hornet_F7CM_PU_AI_CIV | Anvil | Боевые | F7C-M Super Hornet Mk I
+ANVL_Hornet_F7CM_PU_AI_CRIM | Anvil | Боевые | F7C-M Super Hornet Mk I
+ANVL_Hornet_F7CM_PU_AI_UEE | Anvil | Боевые | F7C-M Super Hornet Mk I
+ANVL_Hornet_F7CR | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CR_AI_Super | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CR_AI_Super_CIV | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CR_AI_Super_CRIM | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CR_Mk2 | Anvil | Боевые | F7C-R Hornet Tracker Mk II
+ANVL_Hornet_F7CR_PU_AI_CIV | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CR_PU_AI_CRIM | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CR_PU_AI_UEE | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CR_PU_AI_UEE_Warlord | Anvil | Исследовательские | F7C-R Hornet Tracker Mk I
+ANVL_Hornet_F7CS | Anvil | Боевые | F7C-S Hornet Ghost Mk I
+ANVL_Hornet_F7CS_Mk2 | Anvil | Боевые | F7C-S Hornet Ghost Mk II
+ANVL_Hornet_F7CS_PU_AI_CIV | Anvil | Боевые | F7C-S Hornet Ghost Mk I
+ANVL_Hornet_F7CS_PU_AI_CRIM | Anvil | Боевые | F7C-S Hornet Ghost Mk I
+ANVL_Hornet_F7CS_PU_AI_UEE | Anvil | Боевые | F7C-S Hornet Ghost Mk I
+ANVL_Hornet_F7CS_PU_AI_UEE_Vixen | Anvil | Боевые | F7C-S Hornet Ghost Mk I
+ANVL_Hornet_F7C_Mk2 | Anvil | Боевые | F7C Hornet Mk II
+ANVL_Hornet_F7C_Mk2_AI_Super | Anvil | Боевые | F7C Hornet Mk II
+ANVL_Hornet_F7C_Mk2_AI_Super_CIV | Anvil | Боевые | F7C Hornet Mk II
+ANVL_Hornet_F7C_Mk2_AI_Super_CRIM | Anvil | Боевые | F7C Hornet Mk II
+ANVL_Hornet_F7C_Mk2_PU_AI_CRIM | Anvil | Боевые | F7C Hornet Mk II
+ANVL_Hornet_F7C_PU_AI_Advocacy | Anvil | Боевые | F7C Hornet Mk I
+ANVL_Hornet_F7C_PU_AI_CIV | Anvil | Боевые | F7C Hornet Mk I
+ANVL_Hornet_F7C_PU_AI_CRIM | Anvil | Боевые | F7C Hornet Mk I
+ANVL_Hornet_F7C_PU_AI_UEE | Anvil | Боевые | F7C Hornet Mk I
+ANVL_Hornet_F7C_Wildfire | Anvil | Не определён | 
+ANVL_Hornet_F7_Mk2_Collector_Mod | Anvil | Не определён | 
+ANVL_Hurricane | Anvil | Боевые | Hurricane
+ANVL_Hurricane_PU_AI_CIV | Anvil | Боевые | Hurricane
+ANVL_Hurricane_PU_AI_CRIM | Anvil | Боевые | Hurricane
+ANVL_Hurricane_PU_AI_FF | Anvil | Боевые | Hurricane
+ANVL_Hurricane_PU_AI_MTS | Anvil | Боевые | Hurricane
+ANVL_Hurricane_PU_AI_UEE | Anvil | Боевые | Hurricane
+ANVL_Lightning_F8 | Anvil | Не определён | 
+ANVL_Lightning_F8C | Anvil | Не определён | 
+ANVL_Lightning_F8C_BIS2024_Temp | Anvil | Не определён | 
+ANVL_Lightning_F8C_Collector_Military | Anvil | Не определён | 
+ANVL_Lightning_F8C_Collector_Stealth | Anvil | Не определён | 
+ANVL_Lightning_F8C_Exec | Anvil | Не определён | 
+ANVL_Lightning_F8C_Exec_Military | Anvil | Не определён | 
+ANVL_Lightning_F8C_Exec_Stealth | Anvil | Не определён | 
+ANVL_Lightning_F8C_Plat | Anvil | Не определён | 
+ANVL_Lightning_F8_AI_CRIM | Anvil | Не определён | 
+ANVL_Lightning_F8_AI_Super_CIV | Anvil | Не определён | 
+ANVL_Lightning_F8_AI_Super_CRIM | Anvil | Не определён | 
+ANVL_Lightning_F8_FleetWeek | Anvil | Не определён | 
+ANVL_Lightning_F8_Fleetweek_DarkBlue | Anvil | Не определён | 
+ANVL_Lightning_F8_Fleetweek_Grey | Anvil | Не определён | 
+ANVL_Lightning_F8_Fleetweek_LightBlue | Anvil | Не определён | 
+ANVL_Lightning_F8_Fleetweek_White | Anvil | Не определён | 
+ANVL_Lightning_F8_PU_AI_UEE | Anvil | Не определён | 
+ANVL_Paladin | Anvil | Боевые | Paladin
+ANVL_Paladin_AI_Super_CIV | Anvil | Боевые | Paladin
+ANVL_Paladin_AI_Super_CRIM | Anvil | Боевые | Paladin
+ANVL_Paladin_PU_AI_CRIM | Anvil | Боевые | Paladin
+ANVL_Spartan | Anvil | Боевые | Spartan
+ANVL_Terrapin | Anvil | Поддержка | Terrapin
+ANVL_Terrapin_BIS2024_Temp | Anvil | Не определён | 
+ANVL_Terrapin_Medic | Anvil | Поддержка | Terrapin Medic
+ANVL_Terrapin_Medic_AI_Template | Anvil | Поддержка | Terrapin Medic
+ANVL_Terrapin_Medic_Collector_Medic | Anvil | Не определён | 
+ANVL_Terrapin_Medic_PU_AI_CIV | Anvil | Поддержка | Terrapin Medic
+ANVL_Terrapin_Medic_PU_AI_CRIM | Anvil | Поддержка | Terrapin Medic
+ANVL_Terrapin_PU_AI_CIV | Anvil | Поддержка | Terrapin
+ANVL_Terrapin_PU_AI_CRIM | Anvil | Поддержка | Terrapin
+ANVL_Terrapin_Unmanned_Salvage | Anvil | Поддержка | Terrapin
+ANVL_Valkyrie | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_DefendShip | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_Dropship | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_EA_Advocacy | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_EA_Advocacy_Spawn | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_PU_AI_CFP | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_PU_AI_HeadHunters | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_PU_AI_Ninetails | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_AI_PU_AI_Xenothreat | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_Advocacy | Anvil | Не определён | 
+ANVL_Valkyrie_BIS2950 | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_CitizenCon | Anvil | Не определён | 
+ANVL_Valkyrie_Indestructible | Anvil | Не определён | 
+ANVL_Valkyrie_PU_AI_Advocacy | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_BH_QIG | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_CIV | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_CRIM | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_FF | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_NT | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_NT_QIG | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_SEC_Hurston | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_SEC_MicroTech | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_PU_AI_Xenothreat | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_Unmanned_NineTails | Anvil | Боевые | Valkyrie
+ANVL_Valkyrie_Unmanned_Salvage | Anvil | Боевые | Valkyrie
+ARGO_CSV_Cargo | Argo | Не определён | 
+ARGO_MOLE_BTALA | Argo | Не определён | 
+ARGO_MOLE_PU_AI_CIV | Argo | Промышленные | MOLE
+ARGO_MOLE_PU_AI_CRIM | Argo | Промышленные | MOLE
+ARGO_MOLE_Teach | Argo | Не определён | 
+ARGO_MOLE_Unmanned_Salvage | Argo | Промышленные | MOLE
+ARGO_MOTH | Argo | Промышленные | MOTH
+ARGO_MOTH_PU_AI_CIV | Argo | Промышленные | MOTH
+ARGO_MOTH_PU_AI_CRIM | Argo | Промышленные | MOTH
+ARGO_MPUV_1T | Argo | Не определён | 
+ARGO_MPUV_PU_AI_CIV_LORVILLE | Argo | Не определён | 
+ARGO_MPUV_Transport | Argo | Не определён | 
+ARGO_Mole | Argo | Промышленные | MOLE
+ARGO_RAFT | Argo | Транспортные | RAFT
+ARGO_RAFT_Collector_Indust | Argo | Не определён | 
+ARGO_RAFT_PU_AI_CIV | Argo | Транспортные | RAFT
+ARGO_RAFT_PU_AI_CIV_DEF | Argo | Транспортные | RAFT
+ARGO_RAFT_PU_AI_CRIM | Argo | Транспортные | RAFT
+ARGO_RAFT_Unmanned_Salvage | Argo | Транспортные | RAFT
+ARGO_SRV | Argo | Поддержка | SRV
+ARGO_SRV_PU_AI_CIV | Argo | Поддержка | SRV
+ARGO_SRV_PU_AI_CRIM | Argo | Поддержка | SRV
+Argo_MPUV | Argo | Не определён | 
+BANU_Defender | Banu | Боевые | Defender
+BANU_Defender_Bomb_Test | Banu | Не определён | 
+BANU_Defender_PU_AI_CIV | Banu | Боевые | Defender
+BANU_Defender_PU_AI_CRIM | Banu | Боевые | Defender
+BANU_Defender_PU_AI_DefendShip | Banu | Боевые | Defender
+CNOU_HoverQuad | Consolidated Outland | Исследовательские | HoverQuad
+CNOU_Mustang_Alpha | Consolidated Outland | Многоцелевые | Mustang Alpha
+CNOU_Mustang_Alpha_CitizenCon2018 | Consolidated Outland | Не определён | 
+CNOU_Mustang_Alpha_PU_AI_CIV | Consolidated Outland | Многоцелевые | Mustang Alpha
+CNOU_Mustang_Alpha_PU_AI_CRIM | Consolidated Outland | Многоцелевые | Mustang Alpha
+CNOU_Mustang_Beta | Consolidated Outland | Исследовательские | Mustang Beta
+CNOU_Mustang_Beta_PU_AI_CIV | Consolidated Outland | Исследовательские | Mustang Beta
+CNOU_Mustang_Beta_PU_AI_CRIM | Consolidated Outland | Исследовательские | Mustang Beta
+CNOU_Mustang_Delta | Consolidated Outland | Боевые | Mustang Delta
+CNOU_Mustang_Delta_PU_AI_CIV | Consolidated Outland | Боевые | Mustang Delta
+CNOU_Mustang_Delta_PU_AI_CRIM | Consolidated Outland | Боевые | Mustang Delta
+CNOU_Mustang_Delta_PU_AI_NT | Consolidated Outland | Боевые | Mustang Delta
+CNOU_Mustang_Delta_PU_AI_NineTails | Consolidated Outland | Боевые | Mustang Delta
+CNOU_Mustang_Gamma | Consolidated Outland | Гоночные | Mustang Gamma
+CNOU_Mustang_Gamma_PU_AI_CIV | Consolidated Outland | Гоночные | Mustang Gamma
+CNOU_Mustang_Gamma_PU_AI_CRIM | Consolidated Outland | Гоночные | Mustang Gamma
+CNOU_Mustang_Omega | Consolidated Outland | Гоночные | Mustang Omega
+CNOU_Nomad | Consolidated Outland | Транспортные | Nomad
+CNOU_Nomad_PU_AI_CIV | Consolidated Outland | Транспортные | Nomad
+CNOU_Nomad_PU_AI_CIV_DEF | Consolidated Outland | Транспортные | Nomad
+CNOU_Nomad_PU_AI_CRIM | Consolidated Outland | Транспортные | Nomad
+CNOU_Nomad_Teach | Consolidated Outland | Не определён | 
+CNOU_Nomad_Unmanned | Consolidated Outland | Транспортные | Nomad
+CNOU_Nomad_Unmanned_Salvage | Consolidated Outland | Транспортные | Nomad
+CRUS_Intrepid | Crusader | Начальные | Intrepid
+CRUS_Intrepid_Collector_Indust | Crusader | Не определён | 
+CRUS_Intrepid_PU_AI_CIV | Crusader | Начальные | Intrepid
+CRUS_Intrepid_PU_AI_CRIM | Crusader | Начальные | Intrepid
+CRUS_Intrepid_Unmanned_Salvage | Crusader | Начальные | Intrepid
+CRUS_Spirit_A1 | Crusader | Не определён | 
+CRUS_Spirit_A1_AI_CRIM | Crusader | Не определён | 
+CRUS_Spirit_A1_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Spirit_A1_Unmanned_Salvage | Crusader | Не определён | 
+CRUS_Spirit_C1 | Crusader | Не определён | 
+CRUS_Spirit_C1_BIS2024_Temp | Crusader | Не определён | 
+CRUS_Spirit_C1_Civilian | Crusader | Не определён | 
+CRUS_Spirit_C1_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Spirit_C1_PU_AI_CRIM | Crusader | Не определён | 
+CRUS_Spirit_C1_Unmanned | Crusader | Не определён | 
+CRUS_Spirit_C1_Unmanned_Salvage | Crusader | Не определён | 
+CRUS_Star_Runner | Crusader | Не определён | 
+CRUS_Star_Runner_AI_Template_ShipBoarded | Crusader | Не определён | 
+CRUS_Star_Runner_Mission_PIR_Package | Crusader | Не определён | 
+CRUS_Star_Runner_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Star_Runner_PU_AI_CIV_DEF | Crusader | Не определён | 
+CRUS_Star_Runner_PU_AI_CRIM | Crusader | Не определён | 
+CRUS_Star_Runner_Unmanned_Salvage | Crusader | Не определён | 
+CRUS_Starfighter_Inferno | Crusader | Не определён | 
+CRUS_Starfighter_Inferno_Collector_Military | Crusader | Не определён | 
+CRUS_Starfighter_Inferno_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Starfighter_Inferno_PU_AI_CRIM | Crusader | Не определён | 
+CRUS_Starfighter_Inferno_PU_AI_FF | Crusader | Не определён | 
+CRUS_Starfighter_Inferno_Unmanned_Salvage | Crusader | Не определён | 
+CRUS_Starfighter_Ion | Crusader | Не определён | 
+CRUS_Starfighter_Ion_Collector_Stealth | Crusader | Не определён | 
+CRUS_Starfighter_Ion_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Starfighter_Ion_PU_AI_CRIM | Crusader | Не определён | 
+CRUS_Starfighter_Ion_Unmanned_Salvage | Crusader | Не определён | 
+CRUS_Starfighter_Ion_Unmanned_Template | Crusader | Не определён | 
+CRUS_Starlifter_A2 | Crusader | Не определён | 
+CRUS_Starlifter_A2_AI_Template_ShipBoarded | Crusader | Не определён | 
+CRUS_Starlifter_A2_Bombless | Crusader | Не определён | 
+CRUS_Starlifter_A2_Collector_Military | Crusader | Не определён | 
+CRUS_Starlifter_A2_EA_PIR | Crusader | Не определён | 
+CRUS_Starlifter_A2_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Starlifter_A2_PU_AI_CRIM | Crusader | Не определён | 
+CRUS_Starlifter_A2_S3Bombs | Crusader | Не определён | 
+CRUS_Starlifter_A2_Unmanned_Salvage | Crusader | Не определён | 
+CRUS_Starlifter_C2 | Crusader | Не определён | 
+CRUS_Starlifter_C2_AI_Template_ShipBoarded | Crusader | Не определён | 
+CRUS_Starlifter_C2_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Starlifter_C2_PU_AI_CIV_DEF | Crusader | Не определён | 
+CRUS_Starlifter_C2_PU_AI_CRIM | Crusader | Не определён | 
+CRUS_Starlifter_C2_Unmanned_Salvage | Crusader | Не определён | 
+CRUS_Starlifter_M2 | Crusader | Не определён | 
+CRUS_Starlifter_M2_AI_Template_ShipBoarded | Crusader | Не определён | 
+CRUS_Starlifter_M2_PU_AI_CIV | Crusader | Не определён | 
+CRUS_Starlifter_M2_PU_AI_CIV_DEF | Crusader | Не определён | 
+CRUS_Starlifter_M2_PU_AI_CRIM | Crusader | Не определён | 
+CRUS_Starlifter_M2_Unmanned_Salvage | Crusader | Не определён | 
+DRAK_Buccaneer | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_AI_Super | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_AI_Super_CIV | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_AI_Super_CRIM | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_EA_AI_PIR | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_EA_Outlaws | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_PU_AI_CIV | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_PU_AI_CRIM | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_PU_AI_CRIM_ScatterGun | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_PU_AI_NT | Drake | Боевые | Buccaneer
+DRAK_Buccaneer_PU_AI_RaceAnnouncer_Scramble | Drake | Боевые | Buccaneer
+DRAK_Caterpillar | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_AI_CIV_ShipBoarded | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_AI_CIV_ShipBoarded_HalfCargoMarkup | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_AI_CIV_ShipBoarded_NoCargoMarkup | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_AI_NT_ShipBoarded | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_AI_NT_ShipBoarded_HalfCargoMarkup | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_AI_NT_ShipBoarded_NoCargoMarkup | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_AI_Template_ShipBoarded | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_Boarded | Drake | Не определён | 
+DRAK_Caterpillar_PU_AI_CIV | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_PU_AI_CIV_DEF | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_PU_AI_CRIM | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_PU_AI_NT | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_PU_Hijacked | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_Pirate | Drake | Не определён | 
+DRAK_Caterpillar_ShipShowdown | Drake | Не определён | 
+DRAK_Caterpillar_Unmanned_NineTails | Drake | Транспортные | Caterpillar
+DRAK_Caterpillar_Unmanned_Salvage | Drake | Транспортные | Caterpillar
+DRAK_Clipper | Drake | Исследовательские | Clipper
+DRAK_Clipper_Collector_Military | Drake | Не определён | 
+DRAK_Clipper_PU_AI_CIV | Drake | Исследовательские | Clipper
+DRAK_Clipper_PU_AI_CRIM | Drake | Исследовательские | Clipper
+DRAK_Command_Module | Drake | Не определён | 
+DRAK_Command_Module_Boarded | Drake | Не определён | 
+DRAK_Corsair | Drake | Исследовательские | Corsair
+DRAK_Corsair_AI_Super | Drake | Исследовательские | Corsair
+DRAK_Corsair_AI_Super_CIV | Drake | Исследовательские | Corsair
+DRAK_Corsair_AI_Super_CRIM | Drake | Исследовательские | Corsair
+DRAK_Corsair_AI_Template_ShipBoarded | Drake | Исследовательские | Corsair
+DRAK_Corsair_Exec_Military | Drake | Не определён | 
+DRAK_Corsair_Exec_StealthIndustrial | Drake | Не определён | 
+DRAK_Corsair_PU_AI_CIV | Drake | Исследовательские | Corsair
+DRAK_Corsair_PU_AI_CIV_DEF | Drake | Исследовательские | Corsair
+DRAK_Corsair_PU_AI_CRIM | Drake | Исследовательские | Corsair
+DRAK_Corsair_PU_AI_FF | Drake | Исследовательские | Corsair
+DRAK_Corsair_Unmanned_Salvage | Drake | Исследовательские | Corsair
+DRAK_Cutlass_Black | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Derelict_Nose_A | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Derelict_Nose_Template | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Derelict_Tail_A | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Derelict_Tail_Template | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Derelict_Template | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Super | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Super_CIV | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_AI_Super_CRIM | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_BIS2950 | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_EA_AI_PIR | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_Exec_Military | Drake | Не определён | 
+DRAK_Cutlass_Black_Exec_Stealth | Drake | Не определён | 
+DRAK_Cutlass_Black_Mission_PIR_Package | Drake | Не определён | 
+DRAK_Cutlass_Black_PU_AI_Advocacy | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_Advocacy_QIG | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_CFP | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_CIV | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_CIV_DEF | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_CRIM | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_CRIM_QIG | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_Dropship | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_FF | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_HeadHunters | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_NT | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_NT_QIG | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_NT_Reinforcements | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_Ninetails | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_PIR_Elite | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_PIR_QIG | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_SEC_Crusader | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_SEC_Crusader_QIG | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_AI_Xenothreat | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_Boarding | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_PU_Pirate_Crewless | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_ShipShowdown | Drake | Не определён | 
+DRAK_Cutlass_Black_Unmanned_NineTails | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Black_Unmanned_Salvage | Drake | Многоцелевые | Cutlass Black
+DRAK_Cutlass_Blue | Drake | Боевые | Cutlass Blue
+DRAK_Cutlass_Blue_AI_Template | Drake | Боевые | Cutlass Blue
+DRAK_Cutlass_Blue_BIS2950 | Drake | Боевые | Cutlass Blue
+DRAK_Cutlass_Blue_PU_AI_CIV | Drake | Боевые | Cutlass Blue
+DRAK_Cutlass_Red | Drake | Поддержка | Cutlass Red
+DRAK_Cutlass_Red_AI_MedicalRescue | Drake | Поддержка | Cutlass Red
+DRAK_Cutlass_Red_AI_Template | Drake | Поддержка | Cutlass Red
+DRAK_Cutlass_Red_BIS2950 | Drake | Поддержка | Cutlass Red
+DRAK_Cutlass_Red_PU_AI_CIV | Drake | Поддержка | Cutlass Red
+DRAK_Cutlass_Red_PU_AI_CIV_DEF | Drake | Поддержка | Cutlass Red
+DRAK_Cutlass_Steel | Drake | Боевые | Cutlass Steel
+DRAK_Cutlass_Steel_PU_AI_CIV | Drake | Боевые | Cutlass Steel
+DRAK_Cutlass_Steel_PU_AI_CRIM | Drake | Боевые | Cutlass Steel
+DRAK_Cutter | Drake | Исследовательские | Cutter
+DRAK_Cutter_PU_AI_CIV | Drake | Исследовательские | Cutter
+DRAK_Cutter_PU_AI_CRIM | Drake | Исследовательские | Cutter
+DRAK_Cutter_Rambler | Drake | Исследовательские | Cutter Rambler
+DRAK_Cutter_Rambler_PU_AI_CIV | Drake | Исследовательские | Cutter Rambler
+DRAK_Cutter_Rambler_PU_AI_CRIM | Drake | Исследовательские | Cutter Rambler
+DRAK_Cutter_Rambler_Unmanned_Salvage | Drake | Исследовательские | Cutter Rambler
+DRAK_Cutter_Scout | Drake | Исследовательские | Cutter Scout
+DRAK_Cutter_Scout_PU_AI_CIV | Drake | Исследовательские | Cutter Scout
+DRAK_Cutter_Scout_PU_AI_CRIM | Drake | Исследовательские | Cutter Scout
+DRAK_Cutter_Scout_Unmanned_Salvage | Drake | Исследовательские | Cutter Scout
+DRAK_Cutter_Unmanned_Salvage | Drake | Исследовательские | Cutter
+DRAK_Dragonfly | Drake | Не определён | 
+DRAK_Dragonfly_Pink | Drake | Не определён | 
+DRAK_Dragonfly_Unmanned_FF | Drake | Не определён | 
+DRAK_Dragonfly_Unmanned_Template | Drake | Не определён | 
+DRAK_Dragonfly_Yellow | Drake | Не определён | 
+DRAK_Golem | Drake | Промышленные | Golem
+DRAK_Golem_BTALA | Drake | Не определён | 
+DRAK_Golem_Collector_Indust | Drake | Не определён | 
+DRAK_Golem_OX | Drake | Промышленные | Golem OX
+DRAK_Golem_OX_PU_AI_CIV | Drake | Промышленные | Golem OX
+DRAK_Golem_OX_PU_AI_CRIM | Drake | Промышленные | Golem OX
+DRAK_Golem_PU_AI_CIV | Drake | Промышленные | Golem
+DRAK_Golem_PU_AI_CRIM | Drake | Промышленные | Golem
+DRAK_Golem_Teach | Drake | Не определён | 
+DRAK_Golem_Template | Drake | Промышленные | Golem
+DRAK_Herald | Drake | Транспортные | Herald
+DRAK_Herald_PU_AI_CIV | Drake | Транспортные | Herald
+DRAK_Herald_PU_AI_CIV_FTL | Drake | Транспортные | Herald
+DRAK_Herald_PU_AI_CRIM | Drake | Транспортные | Herald
+DRAK_Ironclad | Drake | Транспортные | Ironclad
+DRAK_Ironclad_Assault | Drake | Боевые | Ironclad Assault
+DRAK_Mule | Drake | Транспортные | Mule
+DRAK_Pitbull | Drake | Боевые | Pitbull
+DRAK_Pitbull_PU_AI_CIV | Drake | Боевые | Pitbull
+DRAK_Pitbull_PU_AI_CRIM | Drake | Боевые | Pitbull
+DRAK_Vulture | Drake | Промышленные | Vulture
+DRAK_Vulture_PU_AI_CIV | Drake | Промышленные | Vulture
+DRAK_Vulture_PU_AI_CIV_DEF | Drake | Промышленные | Vulture
+DRAK_Vulture_PU_AI_CRIM | Drake | Промышленные | Vulture
+DRAK_Vulture_Teach | Drake | Не определён | 
+DRAK_Vulture_Unmanned_Salvage | Drake | Промышленные | Vulture
+EAObjectiveDestructable_MiningLaser | Other / unknown | Не определён | 
+EAObjectiveDestructable_Satellite | Other / unknown | Не определён | 
+ESPR_Prowler | Esperia | Боевые | Prowler
+ESPR_Prowler_AI_EA_Supreme | Esperia | Боевые | Prowler
+ESPR_Prowler_AI_EA_Supreme_Spawn | Esperia | Боевые | Prowler
+ESPR_Prowler_PU_AI_CIV | Esperia | Боевые | Prowler
+ESPR_Prowler_PU_AI_CRIM | Esperia | Боевые | Prowler
+ESPR_Prowler_Unmanned_Salvage | Esperia | Боевые | Prowler
+ESPR_Prowler_Utility | Esperia | Транспортные | Prowler Utility
+ESPR_Prowler_Utility_Collector_Indust | Esperia | Не определён | 
+ESPR_Prowler_Utility_PU_AI_CIV | Esperia | Транспортные | Prowler Utility
+ESPR_Prowler_Utility_PU_AI_CRIM | Esperia | Транспортные | Prowler Utility
+ESPR_Talon | Esperia | Боевые | Talon
+ESPR_Talon_PU_AI_CIV | Esperia | Боевые | Talon
+ESPR_Talon_PU_AI_CRIM | Esperia | Боевые | Talon
+ESPR_Talon_Shrike | Esperia | Боевые | Talon Shrike
+ESPR_Talon_Shrike_PU_AI_CIV | Esperia | Боевые | Talon Shrike
+ESPR_Talon_Shrike_PU_AI_CRIM | Esperia | Боевые | Talon Shrike
+ESPR_Talon_Shrike_Unmanned_Salvage | Esperia | Боевые | Talon Shrike
+ESPR_Talon_Unmanned_Salvage | Esperia | Боевые | Talon
+GAMA_Railen | Gatac | Транспортные | Railen
+GAMA_Railen_PU_AI_CIV | Gatac | Транспортные | Railen
+GAMA_Railen_PU_AI_CRIM | Gatac | Транспортные | Railen
+GAMA_Syulen | Gatac | Многоцелевые | Syulen
+GAMA_Syulen_Exec_Military | Gatac | Не определён | 
+GAMA_Syulen_Exec_Stealth | Gatac | Не определён | 
+GAMA_Syulen_PU_AI_CIV | Gatac | Многоцелевые | Syulen
+GAMA_Syulen_PU_AI_CRIM | Gatac | Многоцелевые | Syulen
+GAMA_Syulen_Unmanned_Salvage | Gatac | Многоцелевые | Syulen
+GAMA_Tyilui | Gatac | Транспортные | Tyilui
+GAMA_Tyilui_PU_AI_CIV | Gatac | Транспортные | Tyilui
+GAMA_Tyilui_PU_AI_CRIM | Gatac | Транспортные | Tyilui
+GAMA_Tyilui_Template | Gatac | Транспортные | Tyilui
+GLSN_Basher | Other / unknown | Не определён | 
+GLSN_Basher_PU_AI_CIV | Other / unknown | Не определён | 
+GLSN_Basher_PU_AI_CRIM | Other / unknown | Не определён | 
+GLSN_Shiv | Other / unknown | Не определён | 
+GLSN_Shiv_AI_CIV | Other / unknown | Не определён | 
+GLSN_Shiv_AI_CRIM | Other / unknown | Не определён | 
+GLSN_Shiv_AI_Template | Other / unknown | Не определён | 
+GLSN_Shiv_TEMP_CosA | Other / unknown | Не определён | 
+GLSN_Shiv_TEMP_CosB | Other / unknown | Не определён | 
+GLSN_Shiv_TEMP_CosC | Other / unknown | Не определён | 
+GRIN_MTC | Greycat | Наземная техника | MTC
+GRIN_PTV | Greycat | Транспортные | PTV
+GRIN_PTV_NoCrimesAgainst | Greycat | Не определён | 
+GRIN_ROC | Greycat | Промышленные | ROC
+GRIN_ROC_DS | Greycat | Промышленные | ROC-DS
+GRIN_STV | Greycat | Транспортные | STV
+GRIN_UTV | Greycat | Транспортные | UTV
+Grin_MDC | Greycat | Наземная техника | MDC
+KRIG_L21_Wolf | Kruger | Боевые | L-21 Wolf
+KRIG_L21_Wolf_Collector_Military | Kruger | Не определён | 
+KRIG_L21_Wolf_Collector_Stealth | Kruger | Не определён | 
+KRIG_L21_Wolf_PU_AI_CIV | Kruger | Боевые | L-21 Wolf
+KRIG_L21_Wolf_PU_AI_CRIM | Kruger | Боевые | L-21 Wolf
+KRIG_L22_AlphaWolf | Kruger | Боевые | L-22 Alpha Wolf
+KRIG_L22_AlphaWolf_Collector_Military | Kruger | Не определён | 
+KRIG_L22_AlphaWolf_PU_AI_CIV | Kruger | Боевые | L-22 Alpha Wolf
+KRIG_L22_AlphaWolf_PU_AI_CRIM | Kruger | Боевые | L-22 Alpha Wolf
+KRIG_P52_Merlin | Kruger | Боевые | P-52 Merlin
+KRIG_P52_Merlin_EA_AI_PIR | Kruger | Боевые | P-52 Merlin
+KRIG_P52_Merlin_EA_AI_UEE | Kruger | Боевые | P-52 Merlin
+KRIG_P52_Merlin_PU_AI_CIV | Kruger | Боевые | P-52 Merlin
+KRIG_P52_Merlin_PU_AI_CRIM | Kruger | Боевые | P-52 Merlin
+KRIG_P72_Archimedes | Kruger | Гоночные | P-72 Archimedes
+KRIG_P72_Archimedes_Emerald | Kruger | Гоночные | P-72 Archimedes Emerald
+KRIG_P72_Archimedes_PU_AI_CIV | Kruger | Гоночные | P-72 Archimedes
+KRIG_P72_Archimedes_PU_AI_CRIM | Kruger | Гоночные | P-72 Archimedes
+KRIG_S65_Stingray | Kruger | Боевые | S-65 Stingray
+KRIG_S65_Stingray_BALLISTIC | Kruger | Не определён | 
+MISC_Fortune | MISC | Промышленные | Fortune
+MISC_Fortune_Collector_Industrial | MISC | Не определён | 
+MISC_Fortune_PU_AI_CIV | MISC | Промышленные | Fortune
+MISC_Fortune_PU_AI_CRIM | MISC | Промышленные | Fortune
+MISC_Fortune_Teach | MISC | Не определён | 
+MISC_Freelancer | MISC | Транспортные | Freelancer
+MISC_Freelancer_DUR | MISC | Исследовательские | Freelancer DUR
+MISC_Freelancer_DUR_PU_AI_CIV | MISC | Исследовательские | Freelancer DUR
+MISC_Freelancer_DUR_PU_AI_CIV_DEF | MISC | Исследовательские | Freelancer DUR
+MISC_Freelancer_DUR_PU_AI_CRIM | MISC | Исследовательские | Freelancer DUR
+MISC_Freelancer_DUR_Unmanned_Salvage | MISC | Исследовательские | Freelancer DUR
+MISC_Freelancer_MAX | MISC | Транспортные | Freelancer MAX
+MISC_Freelancer_MAX_PU_AI_CIV | MISC | Транспортные | Freelancer MAX
+MISC_Freelancer_MAX_PU_AI_CIV_DEF | MISC | Транспортные | Freelancer MAX
+MISC_Freelancer_MAX_PU_AI_CRIM | MISC | Транспортные | Freelancer MAX
+MISC_Freelancer_MAX_Unmanned_Salvage | MISC | Транспортные | Freelancer MAX
+MISC_Freelancer_MIS | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_MIS_AI_Super | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_MIS_AI_Super_CIV | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_MIS_AI_Super_Crim | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_MIS_PU_AI_CIV | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_MIS_PU_AI_CRIM | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_MIS_PU_AI_NineTails | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_MIS_Unmanned_Salvage | MISC | Боевые | Freelancer MIS
+MISC_Freelancer_PU_AI_CIV | MISC | Транспортные | Freelancer
+MISC_Freelancer_PU_AI_CIV_DEF | MISC | Транспортные | Freelancer
+MISC_Freelancer_PU_AI_CRIM | MISC | Транспортные | Freelancer
+MISC_Freelancer_Unmanned_Salvage | MISC | Транспортные | Freelancer
+MISC_Fury | MISC | Не определён | 
+MISC_Fury_AI_Super | MISC | Не определён | 
+MISC_Fury_AI_Super_CIV | MISC | Не определён | 
+MISC_Fury_AI_Super_Crim | MISC | Не определён | 
+MISC_Fury_LX | MISC | Не определён | 
+MISC_Fury_LX_AI_CIV | MISC | Не определён | 
+MISC_Fury_Miru | MISC | Не определён | 
+MISC_Fury_Miru_PU_AI_CIV | MISC | Не определён | 
+MISC_Fury_PU_AI_CIV | MISC | Не определён | 
+MISC_Hull_A | MISC | Транспортные | Hull A
+MISC_Hull_A_PU_AI_CIV | MISC | Транспортные | Hull A
+MISC_Hull_A_PU_AI_CIV_DEF | MISC | Транспортные | Hull A
+MISC_Hull_A_PU_AI_CRIM | MISC | Транспортные | Hull A
+MISC_Hull_A_Unmanned_Salvage | MISC | Транспортные | Hull A
+MISC_Hull_B | MISC | Транспортные | Hull B
+MISC_Hull_B_PU_AI_CIV | MISC | Транспортные | Hull B
+MISC_Hull_B_PU_AI_CRIM | MISC | Транспортные | Hull B
+MISC_Hull_C | MISC | Транспортные | Hull C
+MISC_Hull_C_AI_CRIM | MISC | Транспортные | Hull C
+MISC_Hull_C_AI_Civ | MISC | Транспортные | Hull C
+MISC_Hull_C_Unmanned | MISC | Транспортные | Hull C
+MISC_Hull_C_Unmanned_Salvage | MISC | Транспортные | Hull C
+MISC_Prospector | MISC | Промышленные | Prospector
+MISC_Prospector_BTALA | MISC | Не определён | 
+MISC_Prospector_Collector_Indust | MISC | Не определён | 
+MISC_Prospector_PU_AI_CIV | MISC | Промышленные | Prospector
+MISC_Prospector_PU_AI_CIV_DEF | MISC | Промышленные | Prospector
+MISC_Prospector_PU_AI_CRIM | MISC | Промышленные | Prospector
+MISC_Prospector_PU_AI_NT | MISC | Промышленные | Prospector
+MISC_Prospector_PU_AI_NT_NonLethal | MISC | Промышленные | Prospector
+MISC_Prospector_PU_AI_NineTails | MISC | Промышленные | Prospector
+MISC_Prospector_Unmanned_NineTails | MISC | Промышленные | Prospector
+MISC_Prospector_Unmanned_Salvage | MISC | Промышленные | Prospector
+MISC_Razor | MISC | Гоночные | Razor
+MISC_Razor_EX | MISC | Боевые | Razor EX
+MISC_Razor_EX_PU_AI_CIV | MISC | Боевые | Razor EX
+MISC_Razor_EX_PU_AI_CRIM | MISC | Боевые | Razor EX
+MISC_Razor_LX | MISC | Гоночные | Razor LX
+MISC_Razor_LX_PU_AI_CIV | MISC | Гоночные | Razor LX
+MISC_Razor_LX_PU_AI_CRIM | MISC | Гоночные | Razor LX
+MISC_Razor_PU_AI_CIV | MISC | Гоночные | Razor
+MISC_Razor_PU_AI_CRIM | MISC | Гоночные | Razor
+MISC_Reliant | MISC | Не определён | 
+MISC_Reliant_Mako | MISC | Поддержка | Reliant Mako
+MISC_Reliant_Mako_AI_Template | MISC | Поддержка | Reliant Mako
+MISC_Reliant_Mako_PU_AI_CIV | MISC | Поддержка | Reliant Mako
+MISC_Reliant_Mako_PU_AI_CRIM | MISC | Поддержка | Reliant Mako
+MISC_Reliant_PU_AI_CIV | MISC | Не определён | 
+MISC_Reliant_PU_AI_CRIM | MISC | Не определён | 
+MISC_Reliant_Sen | MISC | Промышленные | Reliant Sen
+MISC_Reliant_Sen_AI_Template | MISC | Промышленные | Reliant Sen
+MISC_Reliant_Sen_PU_AI_CIV | MISC | Промышленные | Reliant Sen
+MISC_Reliant_Sen_PU_AI_CRIM | MISC | Промышленные | Reliant Sen
+MISC_Reliant_Tana | MISC | Боевые | Reliant Tana
+MISC_Reliant_Tana_AI_Template | MISC | Боевые | Reliant Tana
+MISC_Reliant_Tana_PU_AI_CIV | MISC | Боевые | Reliant Tana
+MISC_Reliant_Tana_PU_AI_CRIM | MISC | Боевые | Reliant Tana
+MISC_Reliant_Unmanned_Salvage | MISC | Не определён | 
+MISC_Starfarer | MISC | Поддержка | Starfarer
+MISC_Starfarer_AI_CIV_ShipBoarded | MISC | Поддержка | Starfarer
+MISC_Starfarer_AI_CIV_ShipBoarded_NoCargoGridMarkup | MISC | Поддержка | Starfarer
+MISC_Starfarer_AI_Template_ShipBoarded | MISC | Поддержка | Starfarer
+MISC_Starfarer_Gemini | MISC | Поддержка | Starfarer Gemini
+MISC_Starfarer_Gemini_Derelict_Body_A | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Body_B | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Body_C | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Body_C_Lootable | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Body_D | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Body_E | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Nose | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Tail_Left | MISC | Не определён | 
+MISC_Starfarer_Gemini_Derelict_Tail_Right | MISC | Не определён | 
+MISC_Starfarer_Gemini_PU_AI_CRIM | MISC | Поддержка | Starfarer Gemini
+MISC_Starfarer_Gemini_PU_AI_UEE | MISC | Поддержка | Starfarer Gemini
+MISC_Starfarer_NoInterior | MISC | Не определён | 
+MISC_Starfarer_PU_AI_CIV | MISC | Поддержка | Starfarer
+MISC_Starfarer_PU_AI_CIV_DEF | MISC | Поддержка | Starfarer
+MISC_Starfarer_PU_AI_CIV_FullFuel | MISC | Поддержка | Starfarer
+MISC_Starfarer_PU_AI_CIV_FullFuel_Fast | MISC | Поддержка | Starfarer
+MISC_Starfarer_PU_AI_CRIM | MISC | Поддержка | Starfarer
+MISC_Starfarer_PU_AI_NT | MISC | Поддержка | Starfarer
+MISC_Starfarer_Teach | MISC | Не определён | 
+MISC_Starfarer_Unmanned_NineTails | MISC | Поддержка | Starfarer
+MISC_Starfarer_Unmanned_Salvage | MISC | Поддержка | Starfarer
+MISC_Starfarer_Wreck | MISC | Не определён | 
+MISC_Starfarer_Wreck_NoDebris_A | MISC | Не определён | 
+MISC_Starfarer_Wreck_NoDebris_B | MISC | Не определён | 
+MISC_Starlancer_MAX | MISC | Транспортные | Starlancer MAX
+MISC_Starlancer_Max_Collector_Indust | MISC | Не определён | 
+MISC_Starlancer_Max_PU_AI_CIV | MISC | Транспортные | Starlancer MAX
+MISC_Starlancer_Max_PU_AI_CRIM | MISC | Транспортные | Starlancer MAX
+MISC_Starlancer_TAC | MISC | Боевые | Starlancer TAC
+MISC_Starlancer_TAC_Collector_Military | MISC | Не определён | 
+MISC_Starlancer_TAC_PU_AI_CIV | MISC | Боевые | Starlancer TAC
+MISC_Starlancer_TAC_PU_AI_CRIM | MISC | Боевые | Starlancer TAC
+MISC_Starlite | MISC | Поддержка | Starlite
+MISC_Starlite_PU_AI_CIV | MISC | Поддержка | Starlite
+MISC_Starlite_PU_AI_CRIM | MISC | Поддержка | Starlite
+MISC_Starlite_Template | MISC | Поддержка | Starlite
+MRAI_Guardian | Mirai | Боевые | Guardian
+MRAI_Guardian_AI_Template | Mirai | Боевые | Guardian
+MRAI_Guardian_MX | Mirai | Боевые | Guardian MX
+MRAI_Guardian_MX_AI_CIV | Mirai | Боевые | Guardian MX
+MRAI_Guardian_MX_AI_CRIM | Mirai | Боевые | Guardian MX
+MRAI_Guardian_MX_Collector_Military | Mirai | Не определён | 
+MRAI_Guardian_Military | Mirai | Не определён | 
+MRAI_Guardian_PU_AI_CIV | Mirai | Боевые | Guardian
+MRAI_Guardian_PU_AI_CRIM | Mirai | Боевые | Guardian
+MRAI_Guardian_QI | Mirai | Боевые | Guardian QI
+MRAI_Guardian_QI_AI_Template | Mirai | Боевые | Guardian QI
+MRAI_Guardian_QI_Collector_Indust | Mirai | Не определён | 
+MRAI_Guardian_QI_PU_AI_CIV | Mirai | Боевые | Guardian QI
+MRAI_Guardian_QI_PU_AI_CRIM | Mirai | Боевые | Guardian QI
+MRAI_Pulse | Mirai | Боевые | Pulse
+MRAI_Pulse_Collector_Civ | Mirai | Не определён | 
+MRAI_Pulse_LX | Mirai | Боевые | Pulse LX
+ORIG_100i | Origin | Исследовательские | 100i
+ORIG_100i_PU_AI_CIV | Origin | Исследовательские | 100i
+ORIG_100i_PU_AI_CRIM | Origin | Исследовательские | 100i
+ORIG_100i_Unmanned_Salvage | Origin | Исследовательские | 100i
+ORIG_125a | Origin | Боевые | 125a
+ORIG_125a_PU_AI_CIV | Origin | Боевые | 125a
+ORIG_125a_PU_AI_CRIM | Origin | Боевые | 125a
+ORIG_135c | Origin | Транспортные | 135c
+ORIG_135c_PU_AI_CIV | Origin | Транспортные | 135c
+ORIG_135c_PU_AI_CRIM | Origin | Транспортные | 135c
+ORIG_300i | Origin | Исследовательские | 300i
+ORIG_300i_AI_Override | Origin | Исследовательские | 300i
+ORIG_300i_PU_AI_CIV | Origin | Исследовательские | 300i
+ORIG_300i_PU_AI_CRIM | Origin | Исследовательские | 300i
+ORIG_300i_Unmanned_Restoration | Origin | Исследовательские | 300i
+ORIG_300i_Unmanned_Salvage | Origin | Исследовательские | 300i
+ORIG_315p | Origin | Исследовательские | 315p
+ORIG_315p_PU_AI_CIV | Origin | Исследовательские | 315p
+ORIG_315p_PU_AI_CRIM | Origin | Исследовательские | 315p
+ORIG_315p_Unmanned_Salvage | Origin | Исследовательские | 315p
+ORIG_325a | Origin | Боевые | 325a
+ORIG_325a_PU_AI_CIV | Origin | Боевые | 325a
+ORIG_325a_PU_AI_CRIM | Origin | Боевые | 325a
+ORIG_325a_PU_AI_MTS | Origin | Боевые | 325a
+ORIG_325a_Unmanned_Salvage | Origin | Боевые | 325a
+ORIG_350r | Origin | Гоночные | 350r
+ORIG_350r_PU_AI_CIV | Origin | Гоночные | 350r
+ORIG_350r_PU_AI_CRIM | Origin | Гоночные | 350r
+ORIG_350r_Unmanned_Salvage | Origin | Гоночные | 350r
+ORIG_400i | Origin | Исследовательские | 400i
+ORIG_400i_AI_Template_ShipBoarded | Origin | Исследовательские | 400i
+ORIG_400i_PU_AI_CIV | Origin | Исследовательские | 400i
+ORIG_400i_PU_AI_CIV_DEF | Origin | Исследовательские | 400i
+ORIG_400i_PU_AI_CRIM | Origin | Исследовательские | 400i
+ORIG_400i_Unmanned_Salvage | Origin | Исследовательские | 400i
+ORIG_600i | Origin | Исследовательские | 600i Explorer
+ORIG_600i_AI_Template_ShipBoarded | Origin | Исследовательские | 600i Explorer
+ORIG_600i_BIS2951 | Origin | Исследовательские | 600i Explorer
+ORIG_600i_Executive_Edition | Origin | Не определён | 
+ORIG_600i_PU_AI_CIV | Origin | Исследовательские | 600i Explorer
+ORIG_600i_PU_AI_CIV_DEF | Origin | Исследовательские | 600i Explorer
+ORIG_600i_PU_AI_CRIM | Origin | Исследовательские | 600i Explorer
+ORIG_600i_Touring | Origin | Исследовательские | 600i Touring
+ORIG_600i_Unmanned | Origin | Исследовательские | 600i Explorer
+ORIG_600i_Unmanned_Salvage | Origin | Исследовательские | 600i Explorer
+ORIG_85X_PU_AI_CIV | Origin | Исследовательские | 85X
+ORIG_85X_PU_AI_CRIM | Origin | Исследовательские | 85X
+ORIG_85x | Origin | Исследовательские | 85X
+ORIG_890Jump | Origin | Исследовательские | 890 Jump
+ORIG_890Jump_AI_CIV_ShipBoarded | Origin | Исследовательские | 890 Jump
+ORIG_890Jump_AI_Template_ShipBoarded | Origin | Исследовательские | 890 Jump
+ORIG_890Jump_Drug_01 | Origin | Не определён | 
+ORIG_890Jump_Hijacked | Origin | Не определён | 
+ORIG_890Jump_Hijacked_Pisces | Origin | Не определён | 
+ORIG_890Jump_PU_AI_CIV | Origin | Исследовательские | 890 Jump
+ORIG_890Jump_PU_AI_CIV_DEF | Origin | Исследовательские | 890 Jump
+ORIG_890Jump_PU_AI_CRIM | Origin | Исследовательские | 890 Jump
+ORIG_890Jump_Unmanned | Origin | Исследовательские | 890 Jump
+ORIG_890Jump_Unmanned_Salvage | Origin | Исследовательские | 890 Jump
+ORIG_X1 | Origin | Исследовательские | X1
+ORIG_X1_Force | Origin | Боевые | X1 Force
+ORIG_X1_Velocity | Origin | Гоночные | X1 Velocity
+ORIG_m50 | Origin | Гоночные | M50
+ORIG_m50_PU_AI_Advocacy | Origin | Гоночные | M50
+ORIG_m50_PU_AI_CIV | Origin | Гоночные | M50
+ORIG_m50_PU_AI_CRIM | Origin | Гоночные | M50
+ORIG_m50_PU_AI_NT | Origin | Гоночные | M50
+ORIG_m50_PU_AI_NineTails | Origin | Гоночные | M50
+ORIG_m80 | Origin | Боевые | M80
+ORIG_m80_PU_AI_CIV | Origin | Боевые | M80
+ORIG_m80_PU_AI_CRIM | Origin | Боевые | M80
+Orbital_Sentry_PU_Criminal | Other / unknown | Не определён | 
+Orbital_Sentry_PU_Criminal_Size2 | Other / unknown | Не определён | 
+Orbital_Sentry_PU_NineTails | Other / unknown | Не определён | 
+Orbital_Sentry_PU_NineTails_Size2 | Other / unknown | Не определён | 
+Orbital_Sentry_PU_UEE | Other / unknown | Не определён | 
+Orbital_Sentry_Prototype_a_PU_HOS | Other / unknown | Не определён | 
+Orbital_Sentry_SecurityNetwork | Other / unknown | Не определён | 
+RSI_Apollo_Medivac | RSI | Поддержка | Apollo Medivac
+RSI_Apollo_Medivac_AI_CIV | RSI | Поддержка | Apollo Medivac
+RSI_Apollo_Medivac_AI_CRIM | RSI | Поддержка | Apollo Medivac
+RSI_Apollo_Medivac_Tier_1 | RSI | Не определён | 
+RSI_Apollo_Medivac_Tier_2 | RSI | Не определён | 
+RSI_Apollo_Medivac_Tier_3 | RSI | Не определён | 
+RSI_Apollo_Triage | RSI | Поддержка | Apollo Triage
+RSI_Apollo_Triage_AI_CIV | RSI | Поддержка | Apollo Triage
+RSI_Apollo_Triage_AI_CRIM | RSI | Поддержка | Apollo Triage
+RSI_Apollo_Triage_Collector_Stealth | RSI | Не определён | 
+RSI_Apollo_Triage_Tier_1 | RSI | Не определён | 
+RSI_Apollo_Triage_Tier_2 | RSI | Не определён | 
+RSI_Apollo_Triage_Tier_3 | RSI | Не определён | 
+RSI_Aurora_CL_PU_AI_CIV | RSI | Транспортные | Aurora Mk I CL
+RSI_Aurora_CL_PU_AI_CRIM | RSI | Транспортные | Aurora Mk I CL
+RSI_Aurora_ES_PU_AI_CIV | RSI | Многоцелевые | Aurora Mk I ES
+RSI_Aurora_ES_PU_AI_CRIM | RSI | Многоцелевые | Aurora Mk I ES
+RSI_Aurora_GS_CL | RSI | Транспортные | Aurora Mk I CL
+RSI_Aurora_GS_CL_AI_CIV | RSI | Не определён | 
+RSI_Aurora_GS_CL_AI_CRIM | RSI | Не определён | 
+RSI_Aurora_GS_ES | RSI | Многоцелевые | Aurora Mk I ES
+RSI_Aurora_GS_ES_AI_CIV | RSI | Не определён | 
+RSI_Aurora_GS_ES_AI_CRIM | RSI | Не определён | 
+RSI_Aurora_GS_LN | RSI | Боевые | Aurora Mk I LN
+RSI_Aurora_GS_LN_AI_CIV | RSI | Не определён | 
+RSI_Aurora_GS_LN_AI_CRIM | RSI | Не определён | 
+RSI_Aurora_GS_LX | RSI | Исследовательские | Aurora Mk I LX
+RSI_Aurora_GS_LX_AI_CIV | RSI | Не определён | 
+RSI_Aurora_GS_LX_AI_CRIM | RSI | Не определён | 
+RSI_Aurora_GS_MR | RSI | Боевые | Aurora Mk I MR
+RSI_Aurora_GS_MR_AI_CIV | RSI | Не определён | 
+RSI_Aurora_GS_MR_AI_CRIM | RSI | Не определён | 
+RSI_Aurora_GS_SE | RSI | Боевые | Aurora Mk I SE
+RSI_Aurora_LN_EA_AI_PIR | RSI | Боевые | Aurora Mk I LN
+RSI_Aurora_LN_PU_AI_CIV | RSI | Боевые | Aurora Mk I LN
+RSI_Aurora_LN_PU_AI_CRIM | RSI | Боевые | Aurora Mk I LN
+RSI_Aurora_LN_PU_AI_NT | RSI | Боевые | Aurora Mk I LN
+RSI_Aurora_LX_PU_AI_CIV | RSI | Исследовательские | Aurora Mk I LX
+RSI_Aurora_LX_PU_AI_CRIM | RSI | Исследовательские | Aurora Mk I LX
+RSI_Aurora_MR_PU_AI_CIV | RSI | Боевые | Aurora Mk I MR
+RSI_Aurora_MR_PU_AI_CRIM | RSI | Боевые | Aurora Mk I MR
+RSI_Aurora_Mk2 | RSI | Не определён | 
+RSI_Aurora_Mk2_MissileModule_TEMP | RSI | Не определён | 
+RSI_Aurora_Mk2_PU_AI_CIV | RSI | Не определён | 
+RSI_Aurora_Mk2_PU_AI_CRIM | RSI | Не определён | 
+RSI_Bengal_PU_AI_UEE | RSI | Не определён | 
+RSI_Bengal_PU_AI_UEE_FleetWeek_2021 | RSI | Не определён | 
+RSI_Bengal_PU_AI_UEE_NoInterior | RSI | Не определён | 
+RSI_Constellation_Andromeda | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_EA_AI_PIR | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_EA_AI_PIR_Elite | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_GS | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_CIV | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_CRIM | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_NT | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_NT_QIG | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_SEC_BlacJac | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_SEC_BlacJac_QIG | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_SEC_Crusader | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_PU_AI_SEC_Crusader_QIG | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_Unmanned_NineTails | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Andromeda_Unmanned_Salvage | RSI | Многоцелевые | Constellation Mk IV Andromeda
+RSI_Constellation_Aquila | RSI | Исследовательские | Constellation Mk IV Aquila
+RSI_Constellation_Aquila_GS | RSI | Исследовательские | Constellation Mk IV Aquila
+RSI_Constellation_Aquila_PU_AI_CIV | RSI | Исследовательские | Constellation Mk IV Aquila
+RSI_Constellation_Aquila_PU_AI_CRIM | RSI | Исследовательские | Constellation Mk IV Aquila
+RSI_Constellation_Aquila_Unmanned_Salvage | RSI | Исследовательские | Constellation Mk IV Aquila
+RSI_Constellation_Mk5_Centaurus | RSI | Многоцелевые | Constellation Mk V Centaurus
+RSI_Constellation_Phoenix | RSI | Исследовательские | Constellation Mk IV Phoenix
+RSI_Constellation_Phoenix_Emerald | RSI | Не определён | 
+RSI_Constellation_Phoenix_GS | RSI | Исследовательские | Constellation Mk IV Phoenix
+RSI_Constellation_Phoenix_PU_AI_CIV | RSI | Исследовательские | Constellation Mk IV Phoenix
+RSI_Constellation_Phoenix_PU_AI_CIV_DEF | RSI | Исследовательские | Constellation Mk IV Phoenix
+RSI_Constellation_Phoenix_PU_AI_CRIM | RSI | Исследовательские | Constellation Mk IV Phoenix
+RSI_Constellation_Phoenix_Piano | RSI | Не определён | 
+RSI_Constellation_Taurus | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Constellation_Taurus_GS | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Constellation_Taurus_GS_Military | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Constellation_Taurus_Military | RSI | Не определён | 
+RSI_Constellation_Taurus_PU_AI_CIV | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Constellation_Taurus_PU_AI_CIV_DEF | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Constellation_Taurus_PU_AI_CRIM | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Constellation_Taurus_Unmanned_Salvage | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Constellation_Taurus_Unmanned_Template | RSI | Транспортные | Constellation Mk IV Taurus
+RSI_Hermes | RSI | Транспортные | Hermes
+RSI_Hermes_AI_CIV | RSI | Транспортные | Hermes
+RSI_Hermes_AI_CRIM | RSI | Транспортные | Hermes
+RSI_Lynx | RSI | Транспортные | Lynx 
+RSI_Lynx_AI_CIV | RSI | Транспортные | Lynx 
+RSI_Mantis | RSI | Боевые | Mantis
+RSI_Mantis_Bomb_Test | RSI | Не определён | 
+RSI_Mantis_PU_AI_Advocacy | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_BH | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_BJS | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_CIV | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_CRIM | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_MTS | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_NineTails | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_SEC_Crusader | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_SEC_Hurston | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_UEE | RSI | Боевые | Mantis
+RSI_Mantis_PU_AI_Xenothreat | RSI | Боевые | Mantis
+RSI_Mantis_Unmanned | RSI | Боевые | Mantis
+RSI_Mantis_Unmanned_Salvage | RSI | Боевые | Mantis
+RSI_Meteor | RSI | Боевые | Meteor
+RSI_Meteor_Collector_Military | RSI | Не определён | 
+RSI_Meteor_Collector_Stealth | RSI | Не определён | 
+RSI_Meteor_PU_AI_CIV | RSI | Боевые | Meteor
+RSI_Meteor_PU_AI_CRIM | RSI | Боевые | Meteor
+RSI_Meteor_TEMP_LaserRepeater | RSI | Не определён | 
+RSI_Perseus | RSI | Боевые | Perseus
+RSI_Perseus_AI_Super | RSI | Боевые | Perseus
+RSI_Perseus_AI_Super_Civ | RSI | Боевые | Perseus
+RSI_Perseus_AI_Super_Crim | RSI | Боевые | Perseus
+RSI_Perseus_PU_AI_CRIM | RSI | Боевые | Perseus
+RSI_Polaris | RSI | Боевые | Polaris
+RSI_Polaris_AI_Super | RSI | Боевые | Polaris
+RSI_Polaris_AI_Super_CIV | RSI | Боевые | Polaris
+RSI_Polaris_AI_Super_Crim | RSI | Боевые | Polaris
+RSI_Polaris_AI_Template | RSI | Боевые | Polaris
+RSI_Polaris_Collector_Military | RSI | Не определён | 
+RSI_Polaris_PU_AI_CIV | RSI | Боевые | Polaris
+RSI_Polaris_PU_AI_CIV_DEF | RSI | Боевые | Polaris
+RSI_Polaris_PU_AI_CRIM | RSI | Боевые | Polaris
+RSI_Polaris_PU_AI_FF | RSI | Боевые | Polaris
+RSI_Polaris_PU_AI_FF_Boyd | RSI | Боевые | Polaris
+RSI_Salvation | RSI | Промышленные | Salvation
+RSI_Salvation_PU_AI_CIV | RSI | Промышленные | Salvation
+RSI_Salvation_PU_AI_CRIM | RSI | Промышленные | Salvation
+RSI_Salvation_Template | RSI | Промышленные | Salvation
+RSI_Scorpius | RSI | Боевые | Scorpius
+RSI_Scorpius_Antares | RSI | Боевые | Scorpius Antares
+RSI_Scorpius_Antares_PU_AI_CIV | RSI | Боевые | Scorpius Antares
+RSI_Scorpius_Antares_PU_AI_CRIM | RSI | Боевые | Scorpius Antares
+RSI_Scorpius_Antares_Unmanned_Salvage | RSI | Боевые | Scorpius Antares
+RSI_Scorpius_PU_AI_CIV | RSI | Боевые | Scorpius
+RSI_Scorpius_PU_AI_CRIM | RSI | Боевые | Scorpius
+RSI_Scorpius_PU_AI_CRIM_Distortion | RSI | Боевые | Scorpius
+RSI_Scorpius_PU_AI_UEE | RSI | Боевые | Scorpius
+RSI_Scorpius_Stealth | RSI | Не определён | 
+RSI_Scorpius_Unmanned_Salvage | RSI | Боевые | Scorpius
+RSI_Skylark | RSI | Боевые | Skylark
+RSI_Ursa_Medivac | RSI | Поддержка | Ursa Medivac
+RSI_Ursa_Medivac_Stealth | RSI | Не определён | 
+RSI_Ursa_Rover | RSI | Не определён | 
+RSI_Ursa_Rover_AI_CIV | RSI | Не определён | 
+RSI_Ursa_Rover_AI_CIV_RaceAnnouncer | RSI | Не определён | 
+RSI_Ursa_Rover_Emerald | RSI | Не определён | 
+RSI_Ursa_Rover_Prison | RSI | Не определён | 
+RSI_Ursa_Rover_Unmanned_FF | RSI | Не определён | 
+RSI_Ursa_Rover_Unmanned_Template | RSI | Не определён | 
+RSI_Zeus_CL | RSI | Не определён | 
+RSI_Zeus_CL_AI_Template | RSI | Не определён | 
+RSI_Zeus_CL_Collector_Indust | RSI | Не определён | 
+RSI_Zeus_CL_PU_AI_CIV | RSI | Не определён | 
+RSI_Zeus_CL_PU_AI_CIV_DEF | RSI | Не определён | 
+RSI_Zeus_CL_PU_AI_CRIM | RSI | Не определён | 
+RSI_Zeus_ES | RSI | Не определён | 
+RSI_Zeus_ES_AI_Template | RSI | Не определён | 
+RSI_Zeus_ES_Collector_Indust | RSI | Не определён | 
+RSI_Zeus_ES_PU_AI_CIV | RSI | Не определён | 
+RSI_Zeus_ES_PU_AI_CRIM | RSI | Не определён | 
+RSI_Zeus_ES_Unmanned | RSI | Не определён | 
+RSI_Zeus_ES_Unmanned_Salvage | RSI | Не определён | 
+Spaceship_Template | Other / unknown | Не определён | 
+TMBL_Cyclone | Tumbril | Боевые | Cyclone
+TMBL_Cyclone_AA | Tumbril | Боевые | Cyclone AA
+TMBL_Cyclone_Indestructible | Tumbril | Не определён | 
+TMBL_Cyclone_MT | Tumbril | Боевые | Cyclone MT
+TMBL_Cyclone_RC | Tumbril | Гоночные | Cyclone RC
+TMBL_Cyclone_RN | Tumbril | Исследовательские | Cyclone RN
+TMBL_Cyclone_TR | Tumbril | Боевые | Cyclone TR
+TMBL_Nova | Tumbril | Боевые | Nova
+TMBL_Storm | Tumbril | Боевые | Storm
+TMBL_Storm_AA | Tumbril | Боевые | Storm AA
+VNCL_Blade | Vanduul | Боевые | Blade
+VNCL_Blade_AI_DefendShip | Vanduul | Боевые | Blade
+VNCL_Blade_PU_AI_VAN | Vanduul | Боевые | Blade
+VNCL_Blade_Swarm | Vanduul | Не определён | 
+VNCL_Glaive | Vanduul | Боевые | Glaive
+VNCL_Glaive_AI_DefendShip | Vanduul | Боевые | Glaive
+VNCL_Glaive_EA_AI_VAN_Prime | Vanduul | Боевые | Glaive
+VNCL_Glaive_PU_AI_VAN | Vanduul | Боевые | Glaive
+VNCL_Mauler | Vanduul | Не определён | 
+VNCL_Mauler_AI | Vanduul | Не определён | 
+VNCL_Mauler_PU_AI_VAN | Vanduul | Не определён | 
+VNCL_Scythe | Vanduul | Боевые | Scythe
+VNCL_Scythe_EA_AI_VAN_Alpha | Vanduul | Боевые | Scythe
+VNCL_Scythe_EA_AI_VAN_Hunter | Vanduul | Боевые | Scythe
+VNCL_Scythe_PU_AI_DefendShip | Vanduul | Боевые | Scythe
+VNCL_Scythe_PU_AI_VAN | Vanduul | Боевые | Scythe
+VNCL_Stinger | Vanduul | Боевые | Stinger
+VNCL_Stinger_AI_Super | Vanduul | Боевые | Stinger
+VNCL_Stinger_AI_Super_CIV | Vanduul | Боевые | Stinger
+VNCL_Stinger_AI_Super_Crim | Vanduul | Боевые | Stinger
+VNCL_Stinger_AI_Super_Vandull | Vanduul | Боевые | Stinger
+VNCL_Stinger_PU_AI_DefendShip | Vanduul | Боевые | Stinger
+VNCL_Stinger_PU_AI_VAN | Vanduul | Боевые | Stinger
+XIAN_Nox | Aopoa | Гоночные | Nox
+XIAN_Nox_Collector_Mod | Aopoa | Не определён | 
+XIAN_Nox_Kue | Aopoa | Гоночные | Nox Kue
+XIAN_Scout | Aopoa | Не определён | 
+XIAN_Scout_AI_Super | Aopoa | Не определён | 
+XIAN_Scout_AI_Super_CIV | Aopoa | Не определён | 
+XIAN_Scout_AI_Super_Crim | Aopoa | Не определён | 
+XIAN_Scout_PU_AI_CIV | Aopoa | Не определён | 
+XIAN_Scout_PU_AI_CRIM | Aopoa | Не определён | 
+XNAA_SanTokYai | Aopoa | Боевые | San'tok.yāi
+XNAA_SanTokYai_AI_DefendShip | Aopoa | Боевые | San'tok.yāi
+XNAA_SanTokYai_PU_AI_CIV | Aopoa | Боевые | San'tok.yāi
+XNAA_SanTokYai_PU_AI_CRIM | Aopoa | Боевые | San'tok.yāi
+XNAA_SanTokYai_Unmanned_Salvage | Aopoa | Боевые | San'tok.yāi
+probe_comms_1_Ninetails | Other / unknown | Не определён | 
+probe_comms_1_a | Other / unknown | Не определён | 
+probe_comms_1_a_PSec | Other / unknown | Не определён | 
+probe_comms_1_b_Civ | Other / unknown | Не определён | 

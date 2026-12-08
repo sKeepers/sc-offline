@@ -1,4 +1,65 @@
 # Changelog
+## Persistent travel start (2026-10-11)
+- Choose a listed place or an exact on-foot start point independently of autosaves. Store the choice in quantum.db; apply it on the next launch with priority over Daymar/F7/resume. Request native delinking before relocation and confirm actual arrival. Startup retries are bounded; unavailable destinations remain saved for a later retry.
+- Allow player teleportation into a loaded system and resolve saved zone hosts by stable names. Preserve zone identity validation, seat checks and arrival checks. Whole ships and their cargo are not transported or persisted by this feature.
+## Autonomous companion testing (2026-10-11)
+- Show the latest numbered AI order's actual Success/Failure or pending result in the NPC menu. Correlate callbacks by module name; an older order's cancellation does not overwrite the latest result. Pending is not interpreted as failure or successful physical following.
+- Confirmed probe activation with native logging suppressed. Connected AI Success/Failure outputs to observed diagnostic messages; BuddyLeader emitted Success, MoveTo emitted Failure in the current zone. The same NPC was reported stuck on SitOnFLoor-001 by the movement system; causality and physical following remain unverified.
+- Add a one-shot local menu-open request and a Security_Lawful selection shortcut for unattended diagnostics. Selection does not spawn an actor.
+- Runtime test: one peaceful NPC created, relationship read and BuddyLeader/Follow/Idle/MoveTo requests returned without interface exceptions; actual assignment acceptance and Guard remain unconfirmed.
+- Read native output-port names and configuration RVAs. Observe the test probe's Debug:Log activation while forwarding every event to its original handler unchanged; distinguish an active input from suppressed native logging.
+
+## Peaceful NPC leader experiment (2026-10-11)
+- Runtime relationship read succeeded: Security_Lawful faction114, player faction255 (unknown), no personal hostility/aggression; user observed peaceful behavior.
+- Allow an explicit BuddyLeader request for an observed peaceful NPC when player faction is unknown, without writing either faction. Recheck personal hostility/aggression before every order; reject changed factions or missing leader request. This does not establish alliance or assignment acceptance.
+- Require peaceful observation before leader/follow orders and separately observed peaceful following before Guard. Remove the probe's simultaneous End edge to test whether early termination hides its debug marker; the reason for missing execution remains unproven.
+
+## Companion relationship diagnostics (2026-10-11)
+- Read native per-actor personal hostility/aggression and faction IDs, without changing factions or assigning AI tasks. Add a menu button and one automatic sample after a newly spawned NPC streams in.
+- Verify unique native getter signatures, the embedded personal-hostility layout against a native caller, and the faction-reaction vtable entry. Treat numeric reaction codes as uninterpreted until their semantics are confirmed.
+- Log early action refusals, including unknown player faction. Runtime validation and actual companion behavior remain pending.
+
+## Companion Hostility interface correction (2026-10-11)
+- Validate the current native faction methods at confirmed Hostility slots0x6E8/0x6F8, replacing an insufficient short vtable scan.
+- Check readable component/vtable bounds and treat unsupported component aliases as lookup failures. Record the stage and address of any remaining exception.
+- First NPC assignment test failed before faction/readback confirmation; following and guard remain unverified.
+
+## Experimental native companion controls (2026-10-11)
+- Runtime inspection confirmed the current AI assignment inputs. Add queued faction/BuddyLeader, noncombat Follow, Idle, MoveTo and DefendTarget requests for the last mod-created NPC.
+- Resolve native Hostility Get/SetFactionId signatures, verify both methods in the component interface and read the faction back before allowing orders. Keep guard behind an observation checkbox.
+- Commands remain experimental: module registration and handler return do not prove assignment acceptance or friendly behavior. Limit requests to16 per launch and disable on interface faults.
+
+## Local companion module bridge (2026-10-11)
+- Resolve current native Flowgraph command handlers and validate module-manager load/get signatures before calling them on the game thread.
+- Explicitly load and execute the harmless companion probe once; retain registration evidence and inspect AI node type registration when its accessor matches.
+- Add a manual probe retry to the NPC tab. No NPC assignments yet; runtime acceptance pending.
+
+## Local companion diagnostics (2026-10-11)
+- Read fg_SystemEnable and fg_debugmodules on the game thread and retain the results in mod.log at 10, 30, 60 and 120 seconds after the first game tick.
+- Distinguish unavailable values from zero; no console commands, settings changes or NPC assignments. Companion behavior remains unimplemented and runtime validation is pending.
+
+## Local travel verification (2026-10-11)
+- Reject place/bookmark requests while the player is linked to a seat; explain that travel moves the character, not the ship.
+- Confirm place arrival from actual named-frame player coordinates; show a timeout instead of an unverified success message.
+- Release build and 20 state checks pass; runtime acceptance pending. Unknown planet radii remain unchanged.
+
+## Local NPC crash fix (2026-10-10)
+- Exclude Transport from the NPC picker and reject it before all engine spawn batches: the current LIVE client fatally asserts on missing actor components.
+- Session reports retain NPC creation events, rejected spawn requests and the engine's exact fatal error message.
+- Known-crash protection and report selection verified outside the game; in-game retest pending.
+
+## Local Exploration 1 (0.7.3 RU)
+- Flight profile in the launcher; ship favorites and destination selection in a new built-in tab.
+- Periodic session saves, named-frame position restoration, recreation of the current ship class and the last mod-selected loadout.
+- Local visit, route, race, survey and precise-stop exercises; exploration journal, separate points and route record.
+- Capability report in game and per-session reports in the launcher; no automatic upload.
+- Base offline startup confirmed by the user. Extension compiled and tested outside the game; in-game acceptance pending.
+
+## Local Russian edition (0.7.3 RU)
+- Russian launcher and built-in menu, UTF-8 output and Cyrillic-aware search.
+- Wider controls; upstream automatic updates disabled in the Russian package.
+- Sources and upstream GPL-3.0 attribution included. Base startup later confirmed by the user.
+
 
 ## Unreleased
 

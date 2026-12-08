@@ -8,7 +8,7 @@
 # Layout:
 #   imgui       static   src/third_party/imgui (vendored, its own warnings off)
 #   dinput8     shared   src/*.cpp, src/builtins/*.cpp -> dinput8.dll
-#   sc-offline  exe      launcher/launcher.cpp -> sc-offline.exe (links imgui and sco-core's sco_sqlite)
+#   sc-offline  exe      launcher/launcher.cpp -> sc-offline.exe
 #   sco-core    static   external/sco-core (submodule): scanners, signatures, host kit, plugin
 #                        loader and sco-lua; dinput8 links sco_app, sco_lua, sco_hook,
 #                        sco_engine (the zone tree behind teleport.spatial) and sco_pak (the
@@ -25,6 +25,11 @@ if(NOT DEFINED CMAKE_CONFIGURATION_TYPES)
 endif()
 
 project(sc-offline LANGUAGES C CXX)
+
+# Small native test of the actual save validator and checkpoint rules, without the game.
+add_executable(exploration-state-test EXCLUDE_FROM_ALL tools/exploration_state_test.cpp)
+target_include_directories(exploration-state-test PRIVATE external/sco-core/include)
+target_compile_options(exploration-state-test PRIVATE /utf-8)
 
 if(NOT MSVC)
   message(FATAL_ERROR "sc-offline builds with MSVC only (tools/check.sh parses it elsewhere)")
@@ -55,44 +60,23 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # --- sco-core (external/sco-core, a git submodule) -----------------------------------------------
 # Added after CMAKE_MSVC_RUNTIME_LIBRARY above, so its libraries get the static CRT too: they link
 # into dinput8.dll, and CI's verify step checks the DLL imports no dynamic CRT.
-option(SCO_HOST_MENU_CLIENT "Use the development host menu client" OFF)
-option(SCO_ASOP_HOST_COMPOSITION "Use the G10 host-source ASOP owner (requires newer host kit)" OFF)
-option(SCO_ASOP_SELECTION_COMPOSITION "Use the ASOP selection file service (development host kit required)" OFF)
-set(SCO_HOST_SOURCE_DIR "" CACHE PATH "Extracted host-source-sc kit (local override; gitlink unchanged)")
-if(SCO_HOST_SOURCE_DIR)
-  set(SCO_CORE_SOURCE_DIR "${SCO_HOST_SOURCE_DIR}")
-else()
-  set(SCO_CORE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/sco-core")
-endif()
-if(NOT EXISTS "${SCO_CORE_SOURCE_DIR}/CMakeLists.txt")
-  message(FATAL_ERROR "Host source missing: initialize external/sco-core or set SCO_HOST_SOURCE_DIR")
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/sco-core/CMakeLists.txt")
+  message(FATAL_ERROR "external/sco-core is empty: the sco-core submodule isn't checked out. "
+                      "Run `git submodule update --init` (or clone with --recurse-submodules).")
 endif()
 # sco-core's tests run in sco-core's own CI, not here.
 set(SCO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 # sco-core's own CI builds it with /WX. Here a warning that only a newer toolset emits must not
 # break the product build, so sco-core's warnings stay warnings.
 set(SCO_WERROR OFF CACHE BOOL "" FORCE)
-# Retained widgets use the host's own ImGui, never renderer headers in plugins.
-if(EXISTS "${SCO_CORE_SOURCE_DIR}/include/sco/widgets_imgui.h")
-  set(SCO_WIDGETS_IMGUI ON CACHE BOOL "Host widget renderer" FORCE)
-  set(SCO_WIDGETS_IMGUI_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/imgui" CACHE PATH "Host ImGui" FORCE)
-endif()
 # EXCLUDE_FROM_ALL: only the libraries dinput8 links are built, not sco-core's host tools
 # (sco-sigcheck, sco-host-sim).
-# Host-side renderer only; plugins keep renderer-neutral retained declarations.
-if(EXISTS "${SCO_CORE_SOURCE_DIR}/include/sco/widgets_imgui.h")
-  set(SCO_WIDGETS_IMGUI ON CACHE BOOL "" FORCE)
-  set(SCO_WIDGETS_IMGUI_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/imgui" CACHE PATH "" FORCE)
-endif()
-add_subdirectory("${SCO_CORE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/sco-core" EXCLUDE_FROM_ALL)
-if(SCO_ASOP_HOST_COMPOSITION AND NOT TARGET sco_asop_host)
-  message(FATAL_ERROR "ASOP composition requires a host-source dependency containing G10; no fallback")
-endif()
+add_subdirectory(external/sco-core EXCLUDE_FROM_ALL)
 
 # Settings every target had: CharacterSet Unicode, ConformanceMode (/permissive-), SDLCheck (/sdl).
 # NDEBUG in Release comes from CMake's default Release flags (/O2 /Ob2 /DNDEBUG).
 set(SCO_COMMON_DEFINES UNICODE _UNICODE _CONSOLE)
-set(SCO_COMMON_OPTIONS /permissive- /sdl)
+set(SCO_COMMON_OPTIONS /permissive- /sdl /utf-8)
 
 # --- dinput8.dll and the ImGui it draws with --------------------------------------------------
 # The .vcxproj compiled ImGui inside the DLL project, so it gets the DLL's settings except warnings.
@@ -115,47 +99,51 @@ target_compile_options(imgui PRIVATE ${SCO_DLL_OPTIONS} /W0)
 target_link_libraries(imgui INTERFACE d3d11 d3dcompiler dwmapi imm32)
 
 add_library(dinput8 SHARED
-  src/dinput8_version.rc
   src/dllmain.cpp
   src/common.cpp
   src/patches.cpp
   src/hooks.cpp
   src/teleport.cpp
   src/spawner.cpp
+  src/loadout.cpp
   src/npc.cpp
-  src/build.cpp   # retained legacy shared helpers, not build feature
-  src/build_menu.cpp
+  src/build.cpp
   src/cvars.cpp
+  src/companion.cpp
   src/missions.cpp
   src/contracts.cpp
+  src/quantum.cpp
+  src/ammo.cpp
+  src/services.cpp
+  src/fleet.cpp
+  src/bridge.cpp
+  src/outfits.cpp
   src/menu.cpp
   src/hotkeys.cpp
-  # G1 admission evidence: firewall rule store + TCP table (decision core: admission_evidence.h).
-  src/admission_probe.cpp
+  src/travel.cpp
+  # Built-in plugins (src/builtins/builtins.h).
+  src/builtins/teleport_plugin.cpp
+  src/builtins/spawn_plugin.cpp
+  src/builtins/crew_plugin.cpp
+  src/builtins/npc_plugin.cpp
+  src/builtins/loadout_plugin.cpp
+  src/builtins/ammo_plugin.cpp
+  src/builtins/exploration_plugin.cpp
+  src/builtins/quantum_plugin.cpp
+  src/builtins/build_plugin.cpp
+  src/builtins/contracts_plugin.cpp
+  src/builtins/multiplayer_plugin.cpp
   # Their menu tabs, drawn through sco.ui (src/builtins/tabs.h).
+  src/builtins/loadout_ui.cpp
+  src/builtins/quantum_ui.cpp
+  src/builtins/spawn_ui.cpp
+  src/builtins/crew_ui.cpp
+  src/builtins/npc_ui.cpp
   src/builtins/build_ui.cpp
+  src/builtins/multiplayer_ui.cpp
   # Manifest EnableSegmentHeap.
   src/dinput8.manifest
 )
-if(SCO_ASOP_SELECTION_COMPOSITION)
-  if(NOT TARGET sco_asop_selection OR NOT EXISTS "${SCO_CORE_SOURCE_DIR}/include/sco/game/asop_selection.h")
-    message(FATAL_ERROR "ASOP selection composition requires the matching development host kit")
-  endif()
-  target_sources(dinput8 PRIVATE src/asop_selection_file.cpp)
-  target_link_libraries(dinput8 PRIVATE sco_asop_selection)
-  target_compile_definitions(dinput8 PRIVATE SCO_ASOP_SELECTION_COMPOSITION)
-  add_executable(asop_offline_host_test EXCLUDE_FROM_ALL tools/asop_offline_host_test.cpp src/offline_host.cpp src/asop_selection_file.cpp)
-  target_include_directories(asop_offline_host_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-  target_compile_definitions(asop_offline_host_test PRIVATE SCO_ASOP_SELECTION_COMPOSITION)
-  target_link_libraries(asop_offline_host_test PRIVATE sco_app sco_asop_selection)
-endif()
-if(SCO_ASOP_HOST_COMPOSITION)
-  target_sources(dinput8 PRIVATE src/asop_shell.cpp src/asop_platform.cpp)
-  target_compile_definitions(dinput8 PRIVATE SCO_ASOP_HOST_COMPOSITION)
-  target_link_libraries(dinput8 PRIVATE sco_asop_host)
-else()
-  target_sources(dinput8 PRIVATE src/services.cpp src/fleet.cpp)
-endif()
 # TargetName dinput8. No dinput8_EXPORTS define: the .vcxproj had none, and the only export is
 # the DirectInput8Create forwarder in dllmain.cpp (#pragma comment(linker, "/export:...")).
 set_target_properties(dinput8 PROPERTIES OUTPUT_NAME dinput8 DEFINE_SYMBOL "")
@@ -164,72 +152,47 @@ target_compile_options(dinput8 PRIVATE ${SCO_DLL_OPTIONS} /W3)
 # SubSystem Windows; Release: OptimizeReferences, EnableCOMDATFolding.
 target_link_options(dinput8 PRIVATE /SUBSYSTEM:WINDOWS "$<$<CONFIG:Release>:/OPT:REF;/OPT:ICF>")
 # Also named by #pragma comment(lib) in dllmain.cpp and menu.cpp.
-target_link_libraries(dinput8 PRIVATE imgui d3d11 shlwapi advapi32 windowscodecs ole32 iphlpapi oleaut32)
-# The host kit (sco/app.h, with sco/scan.h, signatures, caps, the plugin loader), sco-lua with its
-# Star Citizen adapter (sco_lua_game: sco.datacore and sco.game for scripts), the detour engine, the zone tree (sco/engine/zone.h) and the CryPak adapter (sco/game/pak.h, with sco_vfs).
-target_link_libraries(dinput8 PRIVATE sco_app sco_lua sco_lua_game sco_hook sco_engine sco_pak)
-if(SCO_HOST_MENU_CLIENT)
-  if(NOT TARGET sco_widgets_imgui OR NOT EXISTS "${SCO_CORE_SOURCE_DIR}/include/sco/host_menu.h")
-    message(FATAL_ERROR "Host menu client requires host menu and widgets renderer support")
-  endif()
-  file(STRINGS "${SCO_CORE_SOURCE_DIR}/include/sco_widgets.h" SCO_WIDGETS_13_DECL
-       REGEX "^#define SCO_WIDGETS_VERSION_1_3 ")
-  if(NOT SCO_WIDGETS_13_DECL)
-    message(FATAL_ERROR "Host menu client requires widgets 1.3")
-  endif()
-endif()
-if(TARGET sco_widgets_imgui)
-  target_link_libraries(dinput8 PRIVATE sco_widgets_imgui)
-  target_compile_definitions(dinput8 PRIVATE SCO_WIDGETS_HOST_RENDERER)
-  if(SCO_HOST_MENU_CLIENT AND EXISTS "${SCO_CORE_SOURCE_DIR}/include/sco/host_menu.h")
-    if(SCO_WIDGETS_13_DECL)
-      target_sources(dinput8 PRIVATE src/menu_widgets.cpp)
-      target_compile_definitions(dinput8 PRIVATE SCO_HOST_MENU_CLIENT)
-      # Explicit synthetic target; this test uses no graphics backend or game process.
-      add_executable(menu_imgui_numeric_test EXCLUDE_FROM_ALL tools/menu_imgui_numeric_test.cpp)
-      target_include_directories(menu_imgui_numeric_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/imgui")
-      target_link_libraries(menu_imgui_numeric_test PRIVATE sco_widgets_imgui imgui)
-      add_executable(menu_frame_windows_test EXCLUDE_FROM_ALL tools/menu_frame_windows_test.cpp)
-      target_include_directories(menu_frame_windows_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-      target_link_libraries(menu_frame_windows_test PRIVATE sco_plugins)
-    endif()
-  endif()
-endif()
-if(EXISTS "${SCO_CORE_SOURCE_DIR}/include/sc_private_session.h")
-  target_compile_definitions(dinput8 PRIVATE SCO_OFFLINE_G13_HOST)
-endif()
-# Check the SDK declaration before compiling the optional relocation policy call. This does not
-# enable product movement: the native-startup safety preflight still refuses activation.
-file(READ "${SCO_CORE_SOURCE_DIR}/include/sco/game/services.h" SCO_GAME_SERVICES_H)
-if(SCO_GAME_SERVICES_H MATCHES "void[ \t]+SetRelocationEnabled[ \t]*\\(")
-  target_compile_definitions(dinput8 PRIVATE SCO_OFFLINE_RELOCATION_SWITCH)
-else()
-  message(STATUS "Host pin lacks SetRelocationEnabled: relocation = on|off is logged, not applied")
-endif()
-if(TARGET sco_game_host)
-  target_sources(dinput8 PRIVATE src/offline_host.cpp)
-  target_link_libraries(dinput8 PRIVATE sco_game_host)
-  target_compile_definitions(dinput8 PRIVATE SCO_OFFLINE_G1_HOST)
-elseif(SCO_HOST_SOURCE_DIR)
-  message(FATAL_ERROR "SCO_HOST_SOURCE_DIR lacks the required sco_game_host composition target")
-else()
-  message(STATUS "Published host pin lacks G1: offline startup refuses (no private fallback)")
-endif()
+target_link_libraries(dinput8 PRIVATE imgui d3d11 shlwapi advapi32 windowscodecs ole32 winhttp bcrypt)
+# The host kit (sco/app.h, with sco/scan.h, signatures, caps, the plugin loader), sco-lua, the
+# detour engine, the zone tree (sco/engine/zone.h) and the CryPak adapter (sco/game/pak.h, with sco_vfs).
+target_link_libraries(dinput8 PRIVATE sco_app sco_lua sco_hook sco_engine sco_pak)
 
-# NPC, inspector, crew, spawn and loadout are external modules; no host feature fallback.
-# Loadout's G6/G7/content/widgets headers ship in the pinned sdk-v2.4.0; release staging is pending.
-
-# Bridges are independent disabled SDK modules, never host sources or default-release inputs.
-# Configure plugins/titanlink and plugins/voxel_bridge separately (docs/bridges.md).
-# The peer fixture is also a separate tools/bridge-peer configuration, using MIT wire only.
+# --- optional bridges (docs/bridges.md) ------------------------------------------------------------
+add_executable(local-fleet-bridge-test EXCLUDE_FROM_ALL tests/bridge_client.cpp src/bridge.cpp)
+target_include_directories(local-fleet-bridge-test PRIVATE external/sco-core/include)
+target_compile_options(local-fleet-bridge-test PRIVATE /utf-8)
+target_compile_definitions(local-fleet-bridge-test PRIVATE ${SCO_COMMON_DEFINES})
+target_link_libraries(local-fleet-bridge-test PRIVATE winhttp bcrypt)
+add_executable(local-fleet-protocol-test EXCLUDE_FROM_ALL tests/bridge_protocol_test.cpp)
+target_compile_options(local-fleet-protocol-test PRIVATE /utf-8 /UNDEBUG)
+# Built-ins that link the game to another program on the same PC through sco-core's sco.ipc. Off by
+# default and never in a release: the release job packages the default build's dinput8.dll, and CI
+# builds these ON in a job of its own (artifact "bridges-test") only so they keep compiling.
+option(SCO_BRIDGE_TITANLINK "Build the Titanfall 2 bridge built-in (titanlink)" OFF)
+option(SCO_BRIDGE_VOXEL "Build the voxel-game bridge built-in (voxel_bridge)" OFF)
+if(SCO_BRIDGE_TITANLINK)
+  target_sources(dinput8 PRIVATE
+    src/builtins/titanlink/titanlink_plugin.cpp
+    src/builtins/titanlink/titanlink_overlay.cpp
+    src/builtins/titanlink/titanlink_ui.cpp)
+  target_compile_definitions(dinput8 PRIVATE SCO_BRIDGE_TITANLINK)
+  # The overlay's own window: DXGI flip swap chain through DirectComposition (d3d11 is linked above).
+  target_link_libraries(dinput8 PRIVATE dxgi dcomp)
+endif()
+if(SCO_BRIDGE_VOXEL)
+  target_sources(dinput8 PRIVATE
+    src/builtins/voxel_bridge/voxel_plugin.cpp
+    src/builtins/voxel_bridge/voxel_ui.cpp)
+  target_compile_definitions(dinput8 PRIVATE SCO_BRIDGE_VOXEL)
+endif()
 if(SCO_BRIDGE_TITANLINK OR SCO_BRIDGE_VOXEL)
-  message(FATAL_ERROR "Host bridge options are retired; configure each optional plugin separately")
-endif()
-# G13 is default-on inside the approved host kit. Multiplayer is an external
-# SDK module; the retired host switch never re-adds gameplay target/registry inputs.
-option(SCO_MULTIPLAYER "Retired host-embedded option; the module is maintained in scuba-sc/sc-mp" OFF)
-if(SCO_MULTIPLAYER)
-  message(FATAL_ERROR "This module is external and maintained in scuba-sc/sc-mp")
+  # A stand-in for the other program, for testing a bridge without Titanfall 2 or the voxel game:
+  # it opens a channel with nothing but sco-core's MIT SDK headers sc_ipc.h, sc_titanlink.h and
+  # sc_voxel_bridge.h (tools/bridge-peer).
+  add_executable(bridge-peer tools/bridge-peer/bridge_peer.cpp)
+  target_include_directories(bridge-peer PRIVATE external/sco-core/include)
+  target_compile_definitions(bridge-peer PRIVATE ${SCO_COMMON_DEFINES})
+  target_compile_options(bridge-peer PRIVATE ${SCO_COMMON_OPTIONS} /W3)
 endif()
 
 # WholeProgramOptimization + LinkTimeCodeGeneration in Release (/GL, /LTCG).
@@ -239,22 +202,18 @@ set_target_properties(imgui dinput8 PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELE
 # Console subsystem (CMake's default for an executable). No UAC setting: the manifest keeps the
 # linker default asInvoker; the launcher asks for administrator rights at run time
 # (ShellExecuteEx "runas") only for the parts that need them.
-add_executable(sc-offline launcher/launcher.cpp launcher/version.rc)
-# Version resource (Properties > Details): src/version.rc, shared with dinput8.dll.
-# sc-offline.exe gets its own .rc so the two targets can define SCO_RC_EXE differently.
+add_executable(sc-offline launcher/launcher.cpp)
 target_compile_definitions(sc-offline PRIVATE ${SCO_COMMON_DEFINES})
-target_compile_options(sc-offline PRIVATE ${SCO_COMMON_OPTIONS} /W3 /utf-8)
-# The window is ImGui on Direct3D 11 (the imgui target above; its INTERFACE libs bring d3d11 and dwmapi), and
-# the Plugins page edits a plugin's [settings] in its sco.storage database through sco-core's vendored
-# SQLite (sco_sqlite). The system libraries are also named by #pragma comment(lib) in launcher.cpp.
-target_link_libraries(sc-offline PRIVATE imgui sco_sqlite bcrypt shell32 shlwapi pathcch advapi32 ole32 winhttp user32 gdi32 comctl32)
+target_compile_options(sc-offline PRIVATE ${SCO_COMMON_OPTIONS} /W3)
+# Also named by #pragma comment(lib) in launcher.cpp.
+target_link_libraries(sc-offline PRIVATE bcrypt shell32 shlwapi advapi32 ole32 winhttp user32 gdi32 comctl32)
 
 # --- test plugins (CI artifact "test-plugins"; never part of a release) ---------------------------
 # spawn_probe exercises the spawn built-in's command and service, and the teleport built-in's
 # teleport.spatial service, in game (tools/test-plugins).
 # Built into build/test-plugins/<id>/ with its plugin.ini, ready to copy into data/plugins/.
 add_library(spawn_probe SHARED tools/test-plugins/spawn_probe/spawn_probe.c)
-target_include_directories(spawn_probe PRIVATE ${SCO_CORE_SOURCE_DIR}/include)
+target_include_directories(spawn_probe PRIVATE external/sco-core/include)
 target_link_libraries(spawn_probe PRIVATE user32)
 set(_probe_dir "${CMAKE_BINARY_DIR}/test-plugins/spawn_probe")
 set_target_properties(spawn_probe PROPERTIES
@@ -263,10 +222,10 @@ set_target_properties(spawn_probe PROPERTIES
   ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/test-plugins")
 configure_file(tools/test-plugins/spawn_probe/plugin.ini "${_probe_dir}/plugin.ini" COPYONLY)
 
-# builtins_probe exercises host feature commands and the external NPC commands in game (crew, npc, loadout, quantum,
+# builtins_probe exercises the feature built-ins' commands in game (crew, npc, loadout, ammo, quantum,
 # build, contracts); same layout as spawn_probe.
 add_library(builtins_probe SHARED tools/test-plugins/builtins_probe/builtins_probe.c)
-target_include_directories(builtins_probe PRIVATE ${SCO_CORE_SOURCE_DIR}/include)
+target_include_directories(builtins_probe PRIVATE external/sco-core/include)
 target_link_libraries(builtins_probe PRIVATE user32)
 set(_bprobe_dir "${CMAKE_BINARY_DIR}/test-plugins/builtins_probe")
 set_target_properties(builtins_probe PROPERTIES
@@ -279,7 +238,7 @@ configure_file(tools/test-plugins/builtins_probe/plugin.ini "${_bprobe_dir}/plug
 # with ImGui the way a third-party plugin does it (src/menu_imgui.h: sc-offline's own ImGui, linked
 # in), and Ctrl+Alt+9 / Ctrl+Alt+0 bound to its commands; same layout as spawn_probe.
 add_library(ui_probe SHARED tools/test-plugins/ui_probe/ui_probe.cpp)
-target_include_directories(ui_probe PRIVATE ${SCO_CORE_SOURCE_DIR}/include src)
+target_include_directories(ui_probe PRIVATE external/sco-core/include src)
 target_compile_definitions(ui_probe PRIVATE ${SCO_COMMON_DEFINES})
 target_compile_options(ui_probe PRIVATE ${SCO_COMMON_OPTIONS} /W3)
 target_link_libraries(ui_probe PRIVATE imgui)
@@ -290,5 +249,3 @@ set_target_properties(ui_probe PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${_uprobe_dir}/$<0:>"
   ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/test-plugins")
 configure_file(tools/test-plugins/ui_probe/plugin.ini "${_uprobe_dir}/plugin.ini" COPYONLY)
-
-# External native features are built/staged separately from published SDK archives.

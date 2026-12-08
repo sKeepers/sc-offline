@@ -1,0 +1,11 @@
+<Graph isModule="1" moduleName="SCO_CompanionProbe" Description="Read-only local companion bridge probe" Group="sc-offline" enabled="1" MultiPlayer="ClientServer">
+  <ModuleInputsOutputs />
+  <Nodes>
+    <Node Id="1" Class="Module:Start_SCO_CompanionProbe" pos="0,0,0" flags="0" />
+    <Node Id="2" Class="Debug:Log" pos="200,0,0" flags="0"><Inputs message="SCO_COMPANION_PROBE_EXECUTED" /></Node>
+  </Nodes>
+  <Edges>
+    <Edge nodeIn="2" nodeOut="1" portIn="input" portOut="Start" enabled="1" />
+  </Edges>
+  <GraphTokens />
+</Graph>

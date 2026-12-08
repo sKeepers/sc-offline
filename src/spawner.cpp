@@ -3,11 +3,9 @@
 #include "teleport.h"
 #include "menu.h"
 #include "npc.h"
-#include "signature_rows.h"
-#include "sco/caps.h"
-#include "sco/game/actors.h"
-#include "sco/game/features.h"
-#include "sco/signatures.h"
+#include "spawn_safety.h"
+#include "bridge.h"
+#include "builtins/mover.h"
 #include "sco/status.h"
 #include <algorithm>
 #include <cctype>
@@ -30,6 +28,8 @@ using ForceDelinkFn     = void(__fastcall*)(uintptr_t actorLink);
 using IsLinkedFn        = bool(__fastcall*)(uintptr_t actor);
 using FindByNameFn      = uint64_t*(__fastcall*)(uintptr_t entitySystem, uint64_t* handle, const char* name);
 using ToggleFlightReadyFn = void(__fastcall*)(uintptr_t entitySystem, uintptr_t dashboard, const void* callback);
+using RequestFlyModeFn  = uint16_t(__fastcall*)(uintptr_t actionHandler, int mode);
+using SetGodModeFn      = void(__fastcall*)(uintptr_t godModeState, uint8_t state);
 
 struct SpawnApi {
     bool              ok = false;
@@ -49,6 +49,11 @@ struct SpawnApi {
     IsLinkedFn        isLinked = nullptr;
     FindByNameFn      findEntityByName = nullptr;
     ToggleFlightReadyFn toggleFlightReady = nullptr;
+    RequestFlyModeFn  requestFlyMode = nullptr;
+    uintptr_t*        gameCVars = nullptr;
+    uint32_t          flySpeedOffset = 0;
+    SetGodModeFn      setGodMode = nullptr;
+    uint32_t          godModeByte = 0;
     uintptr_t*        system = nullptr;
     int32_t           pathMgrSlot = 0, pathIdSlot = 0, attrSetSlot = 0;
     uint32_t          (__fastcall* attrTypeId)() = nullptr;
@@ -59,83 +64,159 @@ struct SpawnApi {
 };
 static SpawnApi g_sp;
 
-namespace actors = sco::game::actors;
-
-// One capability of sco/game/actors.h or sco/game/features.h, set from its signature rows. When a
-// row isn't OK, logs one line naming it and pointing at the [core] report, and returns false.
-bool ActorsCapability(const char* name, const char* tag, const char* what) {
-    const char* const* rows = nullptr;
-    size_t count = 0, n = 0;
-    const sco::game::actors::Capability* a = sco::game::actors::Capabilities(n);
-    for (size_t i = 0; i < n && !rows; ++i)
-        if (strcmp(a[i].name, name) == 0) { rows = a[i].rows; count = a[i].count; }
-    const sco::game::features::Capability* f = sco::game::features::Capabilities(n);
-    for (size_t i = 0; i < n && !rows; ++i)
-        if (strcmp(f[i].name, name) == 0) { rows = f[i].rows; count = f[i].count; }
-    if (!rows) { Log("[%s] %s disabled (no capability %s in sco-core)", tag, what, name); return false; }
-    const auto snapshot = sco::AcquireHostSignatureSnapshot();
-    if (!snapshot) {
-        Log("[%s] %s disabled (signature registry unavailable)", tag, what);
-        return false;
-    }
-    const sco::Result r = sco::caps::SetFromSignatures(name, rows, count, *snapshot);
-    if (r != sco::Result::Ok) { Log("[!] capability %s: %s", name, sco::ResultName(r)); return false; }
-    char why[192]{};
-    if (!offline::signature_rows::Ready(snapshot.get(), rows, count, why, sizeof(why))) {
-        Log("[%s] %s disabled (%s; see the [core] lines in mod.log)", tag, what, why);
-        return false;
-    }
-    return true;
+static bool Contains(const uint8_t* from, const uint8_t* to, const char* pattern) {
+    for (const uint8_t* q = from; q < to; ++q)
+        if (BytesMatch(q, pattern)) return true;
+    return false;
 }
 
-template <typename T> static T Row(const char* id) { return reinterpret_cast<T>(sco::Sig(id)); }
+// Every event declared in Events/ISC/Dashboards.h gets a small sender function that loads that file
+// name's address and passes the event's source line in r8d. Flight Ready is the one on line 0x49.
+// The senders are found through their references to the file name string rather than by a fixed byte
+// pattern, because game updates keep adding events with identical code.
+static ToggleFlightReadyFn FindFlightReady(const Section& text, const uint8_t* header) {
+    if (!header) return nullptr;
+    const uint8_t* const end = text.base + text.size - 8;
+    for (const uint8_t* p = text.base + 0x200; p < end; ++p) {
+        p = static_cast<const uint8_t*>(memchr(p, 0x8D, static_cast<size_t>(end - p)));
+        if (!p) break;
+        if ((p[-1] != 0x48 && p[-1] != 0x4C) || (p[1] & 0xC7) != 0x05 || p + 6 + Rel32(p + 2) != header) continue;
+        const uint8_t* lea = p - 1;
+        const uint8_t* start = nullptr;
+        for (const uint8_t* q = lea; q > lea - 0x60 && q > text.base + 2; --q)
+            if (q[-1] == 0xCC && q[-2] == 0xCC) { start = q; break; }
+        if (!start || !BytesMatch(lea, "48 8D 15")) continue;
+        uint32_t line = 0;
+        for (const uint8_t* q = start; q + 6 <= lea; ++q)
+            if (q[0] == 0x41 && q[1] == 0xB8) line = *reinterpret_cast<const uint32_t*>(q + 2);
+        if (line == 0x49 && BytesMatch(start, "48 89 5C 24") && Contains(start, lea, "48 8B FA") && Contains(start, lea, "4C 89 44 24"))
+            return reinterpret_cast<ToggleFlightReadyFn>(const_cast<uint8_t*>(start));
+    }
+    return nullptr;
+}
 
-// The addresses come from sco-core's actor rows (sco/game/actors.h); each part of the spawner
-// switches on with its capability.
-bool ResolveSpawnApi(const Section&, const Section&) {
-    if (!ActorsCapability("spawn.helpers", "ship", "ship spawner")) return false;
+
+bool ResolveSpawnApi(const Section& text, const Section& rdata) {
+    const uint8_t* msg = FindCString(rdata, "Landing Area could not be found.");
+    const uint8_t* lea = msg ? FindRipLea(text, 0x4C, 0x8D, 0x0D, msg) : nullptr;
+    if (!lea) { Log("[ship] spawn helpers not found; ship spawner disabled"); return false; }
+    const uint8_t* f = lea - 0x59;
+    if (!BytesMatch(f, "48 89 5C 24 10 4C 89 4C 24 20 56 57 41 54 41 56 41 57")
+        || !BytesMatch(f + 0x4F, "B1 ?? E8") || !BytesMatch(f + 0x40C, "BA 00 10 00 00")
+        || !BytesMatch(f + 0x46D, "E8") || !BytesMatch(f + 0x47D, "E8") || !BytesMatch(f + 0x55C, "E8")) {
+        Log("[ship] spawn helper layout changed; ship spawner disabled");
+        return false;
+    }
+    int n = 0;
+    uint8_t* ctor = FindUniquePattern(text,
+        "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 33 F6 48 B8 00 00 00 00 00 00 F0 3F 48 89 71 08 48 8B F9 "
+        "48 89 71 10 48 89 71 18 48 89 71 30 48 89 71 38 48 89 71 40 48 89 31", n);
+    uint8_t* seat = FindUniquePattern(text,
+        "40 55 41 54 41 56 48 8D AC 24 30 FC FF FF 48 81 EC D0 04 00 00 4D 8B E0 4C 8B F2 48 85 C9 0F 84", n);
     const uintptr_t genv = reinterpret_cast<uintptr_t>(g_isOnlineFlag) - 0x60E;
-    if (!g_isOnlineFlag || reinterpret_cast<uintptr_t*>(genv + 0xA8) != g_tp.entitySystem) {
+    if (!ctor || !seat || !g_isOnlineFlag || reinterpret_cast<uintptr_t*>(genv + 0xA8) != g_tp.entitySystem) {
         Log("[ship] spawn params / seat helper not found; ship spawner disabled");
         return false;
     }
-    g_sp.teamTag      = *sco::Sig("spawn.team_tag");
-    g_sp.teamCategory = Row<TeamCategoryFn>("spawn.team_category");
-    g_sp.setFlags     = Row<SpawnSetFlagsFn>("spawn.set_flags");
-    g_sp.setClass     = Row<SpawnSetClassFn>("spawn.set_class");
-    g_sp.setLocation  = Row<SpawnSetLocFn>("spawn.set_location");
-    g_sp.ctor         = Row<SpawnParamsCtorFn>("spawn.params_ctor");
-    g_sp.findSeat     = Row<FindSeatFn>("spawn.find_seat");
+    g_sp.teamTag      = f[0x50];
+    g_sp.teamCategory = reinterpret_cast<TeamCategoryFn>(f + 0x51 + 5 + Rel32(f + 0x52));
+    g_sp.setFlags     = reinterpret_cast<SpawnSetFlagsFn>(f + 0x46D + 5 + Rel32(f + 0x46E));
+    g_sp.setClass     = reinterpret_cast<SpawnSetClassFn>(f + 0x47D + 5 + Rel32(f + 0x47E));
+    g_sp.setLocation  = reinterpret_cast<SpawnSetLocFn>(f + 0x55C + 5 + Rel32(f + 0x55D));
+    g_sp.ctor         = reinterpret_cast<SpawnParamsCtorFn>(ctor);
+    g_sp.findSeat     = reinterpret_cast<FindSeatFn>(seat);
     g_sp.game         = reinterpret_cast<uintptr_t*>(genv + 0xA0);
     g_sp.components   = reinterpret_cast<uintptr_t*>(genv + 0xB0);
     g_sp.ok = true;
 
-    if (ActorsCapability("spawn.seat_picker", "ship", "seat control (using the game's default seat choice)")) {
-        g_sp.isLinked     = Row<IsLinkedFn>("spawn.is_linked");
-        g_sp.forceDelink  = Row<ForceDelinkFn>("spawn.force_delink");
-        g_sp.forEachSeat  = Row<ForEachSeatFn>("spawn.for_each_seat");
-        g_sp.actorOfUser  = Row<ActorOfUserFn>("spawn.actor_of_user");
-        g_sp.handleToId   = Row<HandleToIdFn>("spawn.handle_to_id");
-        g_sp.actorLink    = Row<ActorLinkFn>("spawn.actor_link");
-        g_sp.forceLink    = Row<ForceLinkFn>("spawn.force_link");
-        g_sp.seatPriority = Row<SeatPriorityFn>("spawn.seat_priority");
+    const uint8_t* s = seat;
+    const uint8_t* cb = BytesMatch(s + 0x21C, "48 8D 05") ? s + 0x223 + Rel32(s + 0x21F) : nullptr;
+    if (cb && BytesMatch(s + 0xB2, "E8") && BytesMatch(s + 0x19C, "E8") && BytesMatch(s + 0x1D6, "FF 90 78 07 00 00")
+        && BytesMatch(s + 0x242, "E8") && BytesMatch(s + 0x3CE, "E8") && BytesMatch(s + 0x3F1, "E8")
+        && BytesMatch(s + 0x3FE, "E8") && BytesMatch(s + 0x40B, "E8")
+        && BytesMatch(cb + 0x37, "48 83 BF 58 01 00 00 00") && BytesMatch(cb + 0xD6, "E8")) {
+        auto target = [](const uint8_t* call) { return const_cast<uint8_t*>(call + 5 + Rel32(call + 1)); };
+        g_sp.isLinked     = reinterpret_cast<IsLinkedFn>(target(s + 0xB2));
+        g_sp.forceDelink  = reinterpret_cast<ForceDelinkFn>(target(s + 0x19C));
+        g_sp.forEachSeat  = reinterpret_cast<ForEachSeatFn>(target(s + 0x242));
+        g_sp.actorOfUser  = reinterpret_cast<ActorOfUserFn>(target(s + 0x3CE));
+        g_sp.handleToId   = reinterpret_cast<HandleToIdFn>(target(s + 0x3F1));
+        g_sp.actorLink    = reinterpret_cast<ActorLinkFn>(target(s + 0x3FE));
+        g_sp.forceLink    = reinterpret_cast<ForceLinkFn>(target(s + 0x40B));
+        g_sp.seatPriority = reinterpret_cast<SeatPriorityFn>(target(cb + 0xD6));
+    } else {
+        Log("[ship] seat picker layout changed; using the game's default seat choice");
     }
 
-    if (ActorsCapability("spawn.find_by_name", "ship", "entity lookup by name (Daymar)"))
-        g_sp.findEntityByName = Row<FindByNameFn>("spawn.find_entity_by_name");
-
-    if (ActorsCapability("spawn.flight_ready", "ship", "Flight Ready event (will press R instead)"))
-        g_sp.toggleFlightReady = Row<ToggleFlightReadyFn>("spawn.toggle_flight_ready");
-
-    if (ActorsCapability("spawn.prefabs", "build", "prefab spawning (outposts/prefabs)")) {
-        const uint8_t* s = sco::Sig("spawn.prefab_site");
-        g_sp.system      = Row<uintptr_t*>("spawn.prefab_system");
-        g_sp.pathMgrSlot = Rel32(s + actors::kPrefabPathMgrSlot);
-        g_sp.pathIdSlot  = Rel32(s + actors::kPrefabPathIdSlot);
-        g_sp.attrSetSlot = s[actors::kPrefabAttrSetSlot];
-        g_sp.attrWriter  = sco::Sig("spawn.prefab_attr_writer");
-        g_sp.attrTypeId  = Row<uint32_t(__fastcall*)()>("spawn.prefab_attr_type_id");
+    const uint8_t* fmsg = FindCString(rdata, "FindEntityByName_SlowDebugCodeOnly: %s");
+    for (uint8_t* p = g_text.base; fmsg && p + 7 < g_text.base + g_text.size; ++p) {
+        p = static_cast<uint8_t*>(memchr(p, 0x48, static_cast<size_t>(g_text.base + g_text.size - 7 - p)));
+        if (!p) break;
+        if (p[1] == 0x8D && p[2] == 0x0D && p + 7 + Rel32(p + 3) == fmsg
+            && BytesMatch(p - 0x36, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 48 C7 02 00 00 00 00")) {
+            g_sp.findEntityByName = reinterpret_cast<FindByNameFn>(p - 0x36);
+            break;
+        }
     }
+    if (!g_sp.findEntityByName) Log("[ship] entity lookup by name not found; Daymar disabled");
+
+    g_sp.toggleFlightReady = FindFlightReady(text,
+        FindCString(rdata, "C:\\workspace\\CryEngine\\Code\\CryEngine\\CryCommon\\Events/ISC/Dashboards.h"));
+    if (!g_sp.toggleFlightReady) Log("[ship] Flight Ready event not found; will press R instead");
+
+    const uint8_t* flyLabel = FindCString(rdata,
+        "unsigned short __cdecl CSCActorActionHandler::Request<struct SCActorActionHandlerActions::SFlyMode,"
+        "const enum ESCActorFlyMode&>(const enum ESCActorFlyMode &)");
+    uint8_t* wrappers[16] = {};
+    const int nWrappers = FindPattern(text, "89 54 24 10 48 83 EC 28 48 8D 54 24 38 E8", wrappers, 16);
+    for (int i = 0; flyLabel && i < nWrappers && i < 16; ++i) {
+        const uint8_t* req = wrappers[i] + 0x12 + Rel32(wrappers[i] + 0xE);
+        if (req >= text.base && req + 0xB5 <= text.base + text.size && BytesMatch(req + 0xAE, "48 8D 05")
+            && req + 0xB5 + Rel32(req + 0xB1) == flyLabel)
+            g_sp.requestFlyMode = reinterpret_cast<RequestFlyModeFn>(wrappers[i]);
+    }
+    if (uint8_t* p = FindUniquePattern(text, "48 89 83 38 01 00 00 B9 98 00 00 00 48 89 05", n))
+        g_sp.gameCVars = reinterpret_cast<uintptr_t*>(p + 0x13 + Rel32(p + 0xF));
+    const uint8_t* speedName = FindCString(rdata, "g_FlyModeSpeedScaler");
+    for (uint8_t* p = g_text.base + 0x14; speedName && p + 7 < g_text.base + g_text.size; ++p) {
+        p = static_cast<uint8_t*>(memchr(p, 0x48, static_cast<size_t>(g_text.base + g_text.size - 7 - p)));
+        if (!p) break;
+        if (p[1] == 0x8D && p[2] == 0x15 && p + 7 + Rel32(p + 3) == speedName && BytesMatch(p - 0x14, "4C 8D 87")) {
+            const int32_t off = Rel32(p - 0x11);
+            if (off > 0 && off < 0x4000) g_sp.flySpeedOffset = static_cast<uint32_t>(off);
+            break;
+        }
+    }
+    if (!g_sp.requestFlyMode) Log("[noclip] fly mode request not found; noclip disabled");
+    if (!g_sp.gameCVars || !g_sp.flySpeedOffset) Log("[noclip] fly speed setting not found; speed stays at the game's default");
+
+    const uint8_t* godMsg = FindCString(rdata, "Actor [$$] has changed GodMode State from [$$] to [$$]");
+    if (uint8_t* p = FindUniquePattern(text, "49 8B 8E 08 02 00 00 41 0F B6 D4 48 81 C1 F0 27 00 00 E8", n)) {
+        const uint8_t* set = p + 0x17 + Rel32(p + 0x13);
+        if (godMsg && BytesMatch(p - 0x64, "4C 8D 0D") && p - 0x64 + 7 + Rel32(p - 0x61) == godMsg
+            && set >= text.base && set + 0x10 <= text.base + text.size
+            && BytesMatch(set, "48 89 5C 24 08 57 48 83 EC 20 88 91")) {
+            g_sp.setGodMode = reinterpret_cast<SetGodModeFn>(const_cast<uint8_t*>(set));
+            g_sp.godModeByte = static_cast<uint32_t>(Rel32(set + 0xC));
+        }
+    }
+    if (!g_sp.setGodMode) Log("[god] god mode setter not found; god mode disabled");
+
+    const uint8_t* fmt = FindCString(rdata, "ObjectContainers\\%s");
+    const uint8_t* ocName = FindCString(rdata, "ocFilename");
+    if (const uint8_t* s = fmt ? FindRipLea(text, 0x48, 0x8D, 0x15, fmt) : nullptr) {
+        if (ocName && BytesMatch(s + 0x37, "48 8B 0D") && BytesMatch(s + 0x41, "FF 90") && BytesMatch(s + 0x58, "4C 8B 81")
+            && BytesMatch(s + 0x6E, "48 8B 78") && BytesMatch(s + 0x72, "48 8D 05") && s + 0x79 + Rel32(s + 0x75) == ocName
+            && BytesMatch(s + 0x94, "48 8D 05") && BytesMatch(s + 0xA0, "E8")) {
+            g_sp.system      = reinterpret_cast<uintptr_t*>(const_cast<uint8_t*>(s + 0x3E + Rel32(s + 0x3A)));
+            g_sp.pathMgrSlot = Rel32(s + 0x43);
+            g_sp.pathIdSlot  = Rel32(s + 0x5B);
+            g_sp.attrSetSlot = s[0x71];
+            g_sp.attrWriter  = const_cast<uint8_t*>(s + 0x9B + Rel32(s + 0x97));
+            g_sp.attrTypeId  = reinterpret_cast<uint32_t(__fastcall*)()>(const_cast<uint8_t*>(s + 0xA5 + Rel32(s + 0xA1)));
+        }
+    }
+    if (!g_sp.attrTypeId) Log("[build] prefab spawning not found; outposts/prefabs disabled");
     return true;
 }
 
@@ -174,10 +255,17 @@ static MenuShip      g_menuShips[kMaxMenuShips];
 static volatile LONG g_menuShipCount = -1;
 static volatile LONG g_menuWantShips = 0;
 static SRWLOCK       g_menuLock = SRWLOCK_INIT;
+// The status strip's text until a feature or a plugin sets one (sco::Status).
+static const char    kMenuStatusDefault[] = "Выберите корабль и нажмите «Создать».";
 static struct { bool pending; int index; MenuSpawnOptions opt; } g_spawnRequest;
 static struct { bool pending; bool enemyWing; char cls[64]; float height; bool sit; bool flightReady; } g_classRequest;
 
 static bool g_startDaymarPending = false;
+static bool g_startPlacePending = false;
+static char g_startPlaceEntity[128] = {};
+static char g_startPlaceName[128] = {};
+static double g_startWorld[3] = {};
+static int g_startAlt = 3000;
 static char g_startShip[64] = "DRAK_Cutlass_Black";
 static bool g_pluginsOn = false;
 
@@ -187,6 +275,20 @@ void ReadStartOptions() {
     g_startDaymarPending = n > 0 && n < sizeof(v) && _stricmp(v, "Daymar") == 0;
     const DWORD s = GetEnvironmentVariableA("SC_OFFLINE_START_SHIP", v, sizeof(v));
     if (s > 0 && s < sizeof(v)) strcpy_s(g_startShip, v);
+    const DWORD e = GetEnvironmentVariableA("SC_OFFLINE_START_ENTITY", v, sizeof(v));
+    g_startPlacePending = e > 0 && e < sizeof(v);
+    if (g_startPlacePending) strcpy_s(g_startPlaceEntity, v);
+    char w[128];
+    const DWORD wn = GetEnvironmentVariableA("SC_OFFLINE_START_WORLD", w, sizeof(w));
+    if (wn > 0 && wn < sizeof(w)) sscanf_s(w, "%lf,%lf,%lf", &g_startWorld[0], &g_startWorld[1], &g_startWorld[2]);
+    const DWORD an = GetEnvironmentVariableA("SC_OFFLINE_START_ALT", v, sizeof(v));
+    if (an > 0 && an < sizeof(v)) { const int alt = atoi(v); if (alt >= 50 && alt <= 20000) g_startAlt = alt; }
+    if (g_startPlacePending) {
+        const DWORD pn = GetEnvironmentVariableA("SC_OFFLINE_START_PLACE_NAME", v, sizeof(v));
+        if (pn > 0 && pn < sizeof(v)) strcpy_s(g_startPlaceName, v);
+        Log("[ship] start: over '%s' (%s) at %.0f m in %s", g_startPlaceName[0] ? g_startPlaceName : g_startPlaceEntity,
+            g_startPlaceEntity, (double)g_startAlt, g_startShip);
+    }
     // plugins = on|off in sc-offline.ini; the launcher passes "on" or "off". Anything else is off.
     const DWORD p = GetEnvironmentVariableA("SC_OFFLINE_PLUGINS", v, sizeof(v));
     g_pluginsOn = p > 0 && p < sizeof(v) && _stricmp(v, "on") == 0;
@@ -197,7 +299,8 @@ void ReadStartOptions() {
 }
 
 bool SpawnerReady() { return g_sp.ok; }
-bool StartingOverDaymar() { return g_startDaymarPending; }
+bool StartingOverDaymar() { return g_startDaymarPending || g_startPlacePending; }
+void CancelDaymarStart() { g_startDaymarPending = false; }
 bool PluginsEnabled() { return g_pluginsOn; }
 
 void SetMenuStatus(const char* fmt, ...) {
@@ -206,6 +309,13 @@ void SetMenuStatus(const char* fmt, ...) {
     va_start(ap, fmt);
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
+    // A long UTF-8 translation must not leave half of a Cyrillic character.
+    size_t cut = strlen(buf);
+    if (cut == sizeof(buf) - 1) {
+        while (cut > 0 && (static_cast<unsigned char>(buf[cut - 1]) & 0xC0) == 0x80) --cut;
+        if (cut > 0 && static_cast<unsigned char>(buf[cut - 1]) >= 0xC0) --cut;
+        buf[cut] = 0;
+    }
     // One status line for features and plugins. sco::Status stores it and logs it once, as
     // "[status] ..." (this used to log "[ship] ...").
     sco::Status("%s", buf);
@@ -228,161 +338,39 @@ void Menu_RequestSpawn(int index, const MenuSpawnOptions& options) {
     ReleaseSRWLockExclusive(&g_menuLock);
 }
 
-void Menu_GetStatus(char* out, size_t n) {
-    // No status line until a feature or a plugin sets one (sco::Status).
-    if (!sco::GetStatus(out, n) && n) out[0] = '\0';
+static struct { bool modePending; bool on; bool speedPending; float speed; } g_noclipRequest;
+
+void Menu_SetNoclip(bool on, float speed) {
+    AcquireSRWLockExclusive(&g_menuLock);
+    g_noclipRequest = { true, on, true, speed };
+    ReleaseSRWLockExclusive(&g_menuLock);
 }
 
-static uintptr_t ClassRegistry() { return VCall<uintptr_t>(*g_tp.entitySystem, actors::kEsClassRegistry); }
+void Menu_SetNoclipSpeed(float speed) {
+    AcquireSRWLockExclusive(&g_menuLock);
+    g_noclipRequest.speedPending = true;
+    g_noclipRequest.speed = speed;
+    ReleaseSRWLockExclusive(&g_menuLock);
+}
+
+static volatile LONG g_godModeOn = 1;
+
+void Menu_SetGodMode(bool on) { InterlockedExchange(&g_godModeOn, on ? 1 : 0); }
+
+void Menu_GetStatus(char* out, size_t n) {
+    if (!sco::GetStatus(out, n)) strncpy_s(out, n, kMenuStatusDefault, _TRUNCATE);
+}
+
+static uintptr_t ClassRegistry() { return VCall<uintptr_t>(*g_tp.entitySystem, 0xC0); }
 
 bool EntityClassExists(const char* name) {
     const uintptr_t registry = ClassRegistry();
-    return registry && VCall<uintptr_t>(registry, actors::kRegistryFindClass, name) != 0;
+    return registry && VCall<uintptr_t>(registry, 0x20, name) != 0;
 }
 
 static int VehicleSize(uintptr_t entityClass) {
-    const uintptr_t rec = VCall<uintptr_t>(*g_sp.game, actors::kGameVehicleRecord, entityClass);
-    return rec ? static_cast<int>(Rd<uint32_t>(rec + actors::kVehicleRecordSize)) : 0;
-}
-
-// ---- Registry probe (opt-in: registry_probe = 1 in sc-offline.ini -> SC_OFFLINE_REGISTRY_PROBE=1) ----
-// Test build for listing entity classes from the player's own game instead of data/*.txt.
-// Runs once on the game thread after the player has spawned. It learns how to read a class's
-// name from two known classes, walks the registry's class map (same layout as hooks.cpp
-// FindClassGuids), round-trips every name through the name lookup (vfn+0x20), and writes
-// data/registry-dump.txt: one "name<TAB>vehicleSize" line per class whose name the lookup
-// confirms. A walk that stops early writes nothing, so a partial list never looks complete.
-// Changes nothing in game.
-
-static const char* const kProbeKnown[] = {
-    "DRAK_Cutlass_Black", "AEGS_Gladius", "ANVL_Arrow", "AEGS_Avenger_Titan", "MISC_Prospector", "RSI_Aurora_MR",
-};
-
-enum class NameVia { None, Field, FieldIndirect };
-static NameVia g_nameVia = NameVia::None;
-static size_t  g_nameOff = 0;
-
-static bool SafeStrEq(const char* p, const char* want) {
-    __try { return p && !IsBadReadPtr(p, 1) && strcmp(p, want) == 0; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-
-static const char* ClassNameVia(uintptr_t cls, NameVia via, size_t off) {
-    __try {
-        switch (via) {
-        case NameVia::Field:         return Rd<const char*>(cls + off);
-        case NameVia::FieldIndirect: { const uintptr_t p = Rd<uintptr_t>(cls + off); return p ? Rd<const char*>(p) : nullptr; }
-        default:                     return nullptr;
-        }
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
-}
-
-// Find one way to read a name that works for both classes. Only field reads are candidates: a
-// virtual call into an unverified slot could have side effects no exception handler can undo.
-static bool CalibrateName(uintptr_t a, const char* na, uintptr_t b, const char* nb) {
-    for (size_t off = 0x08; off < 0x200; off += 8)
-        for (NameVia via : { NameVia::Field, NameVia::FieldIndirect })
-            if (SafeStrEq(ClassNameVia(a, via, off), na) && SafeStrEq(ClassNameVia(b, via, off), nb)) {
-                g_nameVia = via; g_nameOff = off; return true;
-            }
-    return false;
-}
-
-static int SafeVehicleSize(uintptr_t cls) {
-    __try { return VehicleSize(cls); } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
-}
-
-static uintptr_t SafeLookup(uintptr_t registry, const char* name) {
-    __try { return VCall<uintptr_t>(registry, 0x20, name); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
-}
-
-static void RunRegistryProbe(uintptr_t registry) {
-    uintptr_t known[2] = {}; const char* knownName[2] = {};
-    int k = 0;
-    for (const char* n : kProbeKnown)
-        if (k < 2) { const uintptr_t c = SafeLookup(registry, n); if (c) { known[k] = c; knownName[k++] = n; } }
-    if (k < 2) { Log("[probe] fewer than 2 known classes resolve; stopping"); return; }
-    if (!CalibrateName(known[0], knownName[0], known[1], knownName[1])) {
-        Log("[probe] no char* name field in the first 0x200 bytes of a class; stopping");
-        return;
-    }
-    Log("[probe] class name via %s at +0x%zX (calibrated on %s, %s)",
-        g_nameVia == NameVia::Field ? "char* field" : "indirect field", g_nameOff, knownName[0], knownName[1]);
-
-    char path[MAX_PATH];
-    if (!ModLogSibling(path, sizeof(path), "registry-dump.txt")) { Log("[probe] no output path (SC_OFFLINE_MOD_LOG unset)"); return; }
-    // Walk into a sibling temp file and rename it only when the walk finishes: a fault part way
-    // through then leaves the previous dump intact instead of a truncated one.
-    char tmp[MAX_PATH];
-    if (strcpy_s(tmp, path) != 0 || strcat_s(tmp, ".tmp") != 0) { Log("[probe] output path too long"); return; }
-    FILE* f = _fsopen(tmp, "w", _SH_DENYWR);
-    if (!f) { Log("[probe] can't write %s", tmp); return; }
-
-    int total = 0, named = 0, roundTrip = 0, unconfirmed = 0, vehicles = 0, faults = 0;
-    uintptr_t stack[256]; int sp = 0;
-    const uintptr_t head = Rd<uintptr_t>(registry + 0x48);
-    const uintptr_t root = Rd<uintptr_t>(head + 0x08);
-    if (root && !Rd<uint8_t>(root + 0x19)) stack[sp++] = root;
-    while (sp && total < 500000) {
-        const uintptr_t n = stack[--sp];
-        const uintptr_t cls = Rd<uintptr_t>(n + 0x30);
-        ++total;
-        const char* name = ClassNameVia(cls, g_nameVia, g_nameOff);
-        char copy[256] = {};
-        __try { if (name) strncpy_s(copy, name, _TRUNCATE); } __except (EXCEPTION_EXECUTE_HANDLER) { copy[0] = 0; ++faults; }
-        if (copy[0]) {
-            ++named;
-            // Only a name the registry resolves back to this class is evidence. A truncated field
-            // value or a stale pointer fails that round trip and is counted, never written, so
-            // every line in the dump names a class the game itself confirmed.
-            if (SafeLookup(registry, copy) != cls) {
-                ++unconfirmed;
-            } else {
-                ++roundTrip;
-                const int vs = SafeVehicleSize(cls);
-                if (vs > 0) ++vehicles;
-                if (vs < 0) ++faults;
-                fprintf(f, "%s\t%d\n", copy, vs);
-            }
-        }
-        for (size_t off : { size_t(0x00), size_t(0x10) }) {
-            const uintptr_t c = Rd<uintptr_t>(n + off);
-            if (c && !Rd<uint8_t>(c + 0x19) && sp < 256) stack[sp++] = c;
-        }
-    }
-    const bool walked = sp == 0 && total < 500000;
-    if (fclose(f) != 0) { Log("[probe] close failed on %s", tmp); return; }
-    if (!walked) {
-        Log("[probe] stopped early after %d classes; %s left in place, %s untouched", total, tmp, path);
-        return;
-    }
-    if (!MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING)) {
-        Log("[probe] can't replace %s (error %lu); dump left at %s", path, GetLastError(), tmp);
-        return;
-    }
-    Log("[probe] %d classes, %d named, %d confirmed by the name lookup, %d unconfirmed, %d vehicles (size > 0), %d faults -> %s",
-        total, named, roundTrip, unconfirmed, vehicles, faults, path);
-}
-
-void ProcessRegistryProbe() {
-    static int state = 0;   // 0 = not checked, 1 = waiting, 2 = done
-    static DWORD readyAt = 0;
-    if (state == 2) return;
-    if (state == 0) {
-        char v[8] = {};
-        const DWORD n = GetEnvironmentVariableA("SC_OFFLINE_REGISTRY_PROBE", v, sizeof(v));
-        if (!n || n >= sizeof(v) || v[0] != '1') { state = 2; return; }
-        Log("[probe] registry probe on; runs 15 s after you spawn");
-        state = 1;
-    }
-    if (!g_sp.ok || !g_tp.entitySystem || !*g_tp.entitySystem || !LocalPlayerEntityId()) return;
-    const DWORD now = GetTickCount();
-    if (!readyAt) { readyAt = now + 15000; return; }
-    if (static_cast<LONG>(now - readyAt) < 0) return;
-    state = 2;
-    uintptr_t registry = 0;
-    __try { registry = ClassRegistry(); } __except (EXCEPTION_EXECUTE_HANDLER) { registry = 0; }
-    if (!registry) { Log("[probe] no class registry"); return; }
-    __try { RunRegistryProbe(registry); } __except (EXCEPTION_EXECUTE_HANDLER) { Log("[probe] fault while walking the registry"); }
+    const uintptr_t rec = VCall<uintptr_t>(*g_sp.game, 0x298, entityClass);
+    return rec ? static_cast<int>(Rd<uint32_t>(rec + 0x10)) : 0;
 }
 
 // The Vanduul wing that the "Bengal + Vanduul wing" row spawns alongside its Bengal.
@@ -395,7 +383,7 @@ static bool ClassInRegistry(const char* cls) {
     bool found = false;
     __try {
         const uintptr_t registry = ClassRegistry();
-        found = registry && VCall<uintptr_t>(registry, actors::kRegistryFindClass, cls) != 0;
+        found = registry && VCall<uintptr_t>(registry, 0x20, cls) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         found = false;
     }
@@ -485,7 +473,7 @@ static int BuildMenuShips() {
         line[strcspn(line, "\r\n#")] = 0;
         char* name = line + strspn(line, " \t");
         if (!*name) continue;
-        const uintptr_t cls = VCall<uintptr_t>(registry, actors::kRegistryFindClass, static_cast<const char*>(name));
+        const uintptr_t cls = VCall<uintptr_t>(registry, 0x20, static_cast<const char*>(name));
         if (!cls) { ++unknown; continue; }
         strncpy_s(g_menuShips[n].name, name, _TRUNCATE);
         g_menuShips[n++].size = VehicleSize(cls);
@@ -523,37 +511,42 @@ static int BuildMenuShips() {
 
 uintptr_t EntityComponent(uintptr_t entity, const char* type) {
     uint8_t tmp[16] = {};
-    const uint16_t* id = VCall<const uint16_t*>(*g_sp.components, actors::kComponentsTypeId, tmp, type);
+    const uint16_t* id = VCall<const uint16_t*>(*g_sp.components, 0x10, tmp, type);
     if (!id) return 0;
     uint16_t typeId = *id;
     uint8_t out[16] = {};
-    const uint64_t* h = VCall<const uint64_t*>(entity, actors::kEntityComponent, out, &typeId);
+    const uint64_t* h = VCall<const uint64_t*>(entity, 0x390, out, &typeId);
     return h ? (*h & kPtrMask) : 0;
 }
 
 static const char* SpawnShipInZone(const char* shipClass, uint64_t zoneId, const double pos[3], uint64_t& shipId,
                                    const double* rot = nullptr, const char* ocPath = nullptr) {
+    if (const char* reason = SpawnClassError(shipClass)) {
+        shipId = 0;
+        Log("[spawn] blocked %s: %s", shipClass ? shipClass : "(null)", reason);
+        return reason;
+    }
     __try {
         const uintptr_t es = *g_tp.entitySystem;
-        const uintptr_t cls = VCall<uintptr_t>(ClassRegistry(), actors::kRegistryFindClass, shipClass);
-        if (!cls) return "unknown entity class";
+        const uintptr_t cls = VCall<uintptr_t>(ClassRegistry(), 0x20, shipClass);
+        if (!cls) return "неизвестный класс объекта";
 
-        alignas(16) uint8_t params[actors::kSpawnParamsSize] = {};
+        alignas(16) uint8_t params[0x800] = {};
         g_sp.ctor(params);
         g_sp.setClass(params, cls);
         const struct { double rot[4]; double pos[3]; double scale; } where = {
             { rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : 0, rot ? rot[3] : 1 }, { pos[0], pos[1], pos[2] }, 1.0 };
         g_sp.setLocation(params, &where, zoneId);
-        g_sp.setFlags(params, actors::kSpawnFlags);
+        g_sp.setFlags(params, 0x1000);
 
         uintptr_t batch = 0;
-        VCall<void>(es, actors::kEsCreateBatch, &batch, "starcitzenofflinemods ship spawner",
+        VCall<void>(es, 0xC8, &batch, "starcitzenofflinemods ship spawner",
                     static_cast<uint32_t>(g_sp.teamCategory(g_sp.teamTag)), static_cast<uint32_t>(0));
-        if (!batch) return "couldn't create a spawn batch";
+        if (!batch) return "не удалось создать набор объектов";
         uintptr_t attributes[2] = {};
-        VCall<void>(es, actors::kEsSpawnAttributes, attributes);
+        VCall<void>(es, 0x118, attributes);
         if (ocPath) {
-            if (!attributes[0]) return "couldn't create spawn attributes";
+            if (!attributes[0]) return "не удалось создать атрибуты объекта";
             const uintptr_t paths = VCall<uintptr_t>(*g_sp.system, g_sp.pathMgrSlot);
             uint32_t pathId = paths ? VCall<uint32_t>(paths, g_sp.pathIdSlot, ocPath) : 0;
             const struct { const char* name; uint32_t* value; } field = { "ocFilename", &pathId };
@@ -561,34 +554,34 @@ static const char* SpawnShipInZone(const char* shipClass, uint64_t zoneId, const
             VCall<void>(attributes[0], g_sp.attrSetSlot, "ocFilename", g_sp.attrTypeId(), uintptr_t(0), &setter);
         }
         uint64_t newId[2] = {};
-        VCall<void>(batch, actors::kBatchSpawn, newId, params, attributes);
+        VCall<void>(batch, 0x10, newId, params, attributes);
         uintptr_t owned = batch;
-        VCall<void>(es, actors::kEsReleaseBatch, &owned);
+        VCall<void>(es, 0xD8, &owned);
         shipId = newId[0];
         return shipId ? nullptr : "the spawn batch gave no entity id";
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return "fault while spawning";
+        return "ошибка создания объекта";
     }
 }
 
 static const char* PlayerZonePos(const double offset[3], uint64_t& zoneId, double pos[3]) {
     __try {
         uintptr_t actor, entity;
-        if (!GetLocalPlayer(actor, entity)) return "you're not spawned yet";
+        if (!GetLocalPlayer(actor, entity)) return "вы ещё не появились в игровом мире";
         const uintptr_t zone = VCall<uintptr_t>(entity, 0x6B8);
-        if (!zone) return "you're not in a zone";
+        if (!zone) return "вы вне игровой зоны";
         zoneId = ZoneId(zone);
-        if (!zoneId || ZoneFromId(zoneId) != zone) return "zone id lookup mismatch";
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "ID зоны не соответствует найденной зоне";
         Vec3Out(entity, 0x2B8, pos);
         for (int i = 0; i < 3; ++i) pos[i] += offset[i];
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return "fault while reading your position";
+        return "ошибка чтения позиции";
     }
     return nullptr;
 }
 
 const char* SpawnEntityNearPlayer(const char* entityClass, const double offset[3], uint64_t& id) {
-    if (!g_sp.ok) return "the spawner isn't available";
+    if (!g_sp.ok) return "создание объектов недоступно";
     uint64_t zoneId = 0;
     double pos[3] = {};
     if (const char* err = PlayerZonePos(offset, zoneId, pos)) return err;
@@ -596,38 +589,38 @@ const char* SpawnEntityNearPlayer(const char* entityClass, const double offset[3
 }
 
 const char* SpawnEntityInPlayerZone(const char* entityClass, const double pos[3], const double rot[4], uint64_t& id) {
-    if (!g_sp.ok) return "the spawner isn't available";
+    if (!g_sp.ok) return "создание объектов недоступно";
     uint64_t zoneId = 0;
     __try {
         uintptr_t actor, entity;
-        if (!GetLocalPlayer(actor, entity)) return "you're not spawned yet";
+        if (!GetLocalPlayer(actor, entity)) return "вы ещё не появились в игровом мире";
         const uintptr_t zone = VCall<uintptr_t>(entity, 0x6B8);
-        if (!zone) return "you're not in a zone";
+        if (!zone) return "вы вне игровой зоны";
         zoneId = ZoneId(zone);
-        if (!zoneId || ZoneFromId(zoneId) != zone) return "zone id lookup mismatch";
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "ID зоны не соответствует найденной зоне";
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return "fault while reading your zone";
+        return "ошибка чтения зоны";
     }
     return SpawnShipInZone(entityClass, zoneId, pos, id, rot);
 }
 
 const char* SpawnEntityInZone(const char* entityClass, uint64_t zoneId, const double pos[3], const double rot[4], uint64_t& id) {
-    if (!g_sp.ok) return "the spawner isn't available";
+    if (!g_sp.ok) return "создание объектов недоступно";
     return SpawnShipInZone(entityClass, zoneId, pos, id, rot);
 }
 
 const char* SpawnPrefabInPlayerZone(const char* ocPath, const double pos[3], const double rot[4], uint64_t& id) {
-    if (!PrefabsReady()) return "prefab spawning isn't available";
+    if (!PrefabsReady()) return "создание готовых объектов недоступно";
     uint64_t zoneId = 0;
     __try {
         uintptr_t actor, entity;
-        if (!GetLocalPlayer(actor, entity)) return "you're not spawned yet";
+        if (!GetLocalPlayer(actor, entity)) return "вы ещё не появились в игровом мире";
         const uintptr_t zone = VCall<uintptr_t>(entity, 0x6B8);
-        if (!zone) return "you're not in a zone";
+        if (!zone) return "вы вне игровой зоны";
         zoneId = ZoneId(zone);
-        if (!zoneId || ZoneFromId(zoneId) != zone) return "zone id lookup mismatch";
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "ID зоны не соответствует найденной зоне";
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return "fault while reading your zone";
+        return "ошибка чтения зоны";
     }
     return SpawnShipInZone("StreamingObjectContainer", zoneId, pos, id, rot, ocPath);
 }
@@ -656,20 +649,48 @@ constexpr const char* kDaymarEntity = "OOC_Stanton_2b_Daymar";
 constexpr double      kDaymarRadius = 295000.0;
 constexpr double      kArrivalAltitude = 3000.0;
 
+// Start above any catalog point: the entity names the body/zone, the world position (km) is the
+// catalog's point, and the ship is placed that many metres along the local up direction.
+static const char* SpawnShipAbovePlace(const char* shipClass, const char* entityName, const double worldKm[3], int alt, uint64_t& shipId) {
+    if (!g_sp.findEntityByName) return "поиск сущности недоступен в этой версии игры";
+    uint64_t zoneId = 0; uintptr_t zone = 0;
+    __try {
+        uint64_t handle = 0;
+        g_sp.findEntityByName(*g_tp.entitySystem, &handle, entityName);
+        const uintptr_t entity = handle & kPtrMask;
+        if (!entity) return "точка старта ещё не загружена";
+        zone = VCall<uintptr_t>(entity, 0x6E0);
+        if (!zone) return "у точки старта нет зоны";
+        zoneId = ZoneId(zone);
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "зона точки старта не соответствует ID";
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return "ошибка поиска точки старта";
+    }
+    const double world[3] = { worldKm[0] * 1000.0, worldKm[1] * 1000.0, worldKm[2] * 1000.0 };
+    double local[3] = {};
+    if (!WorldToLocal(zone, world, local)) return "не удалось перевести точку в зону";
+    double len = 0; for (int i = 0; i < 3; ++i) len += local[i] * local[i];
+    len = std::sqrt(len);
+    double up[3] = { 0, 0, 1 };
+    if (len > 1000.0) { for (int i = 0; i < 3; ++i) up[i] = local[i] / len; }
+    const double pos[3] = { local[0] + up[0] * alt, local[1] + up[1] * alt, local[2] + up[2] * alt };
+    return SpawnShipInZone(shipClass, zoneId, pos, shipId);
+}
+
 static const char* SpawnShipAboveDaymar(const char* shipClass, uint64_t& shipId) {
-    if (!g_sp.findEntityByName) return "can't look Daymar up in this game version";
+    if (!g_sp.findEntityByName) return "поиск Daymar недоступен в этой версии игры";
     uint64_t zoneId = 0;
     __try {
         uint64_t handle = 0;
         g_sp.findEntityByName(*g_tp.entitySystem, &handle, kDaymarEntity);
         const uintptr_t daymar = handle & kPtrMask;
-        if (!daymar) return "Daymar isn't loaded";
-        const uintptr_t zone = VCall<uintptr_t>(daymar, actors::kEntityOocZone);
-        if (!zone) return "Daymar has no zone";
+        if (!daymar) return "Daymar не загружен";
+        const uintptr_t zone = VCall<uintptr_t>(daymar, 0x6E0);
+        if (!zone) return "у Daymar нет зоны";
         zoneId = ZoneId(zone);
-        if (!zoneId || ZoneFromId(zoneId) != zone) return "Daymar zone lookup mismatch";
+        if (!zoneId || ZoneFromId(zoneId) != zone) return "зона Daymar не соответствует ID";
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return "fault while looking Daymar up";
+        return "ошибка поиска Daymar";
     }
     const double pos[3] = { 0, 0, kDaymarRadius + kArrivalAltitude };
     return SpawnShipInZone(shipClass, zoneId, pos, shipId);
@@ -702,6 +723,7 @@ static uintptr_t EntityByIdSafe(uint64_t id) {
 }
 
 bool EntityAlive(uint64_t id) { return g_tp.ok && EntityByIdSafe(id) != 0; }
+uintptr_t EntityPointerById(uint64_t id) { return g_tp.ok ? EntityByIdSafe(id) : 0; }
 
 static uintptr_t LocalPlayerEntity() {
     __try {
@@ -720,10 +742,10 @@ static char __fastcall CollectSeat(uintptr_t seat) {
     SeatInfo& s = g_seatList[g_seatListCount++];
     s = {};
     s.seat = seat;
-    s.occupied = Rd<uint64_t>(seat + actors::kSeatOccupant) != 0;
+    s.occupied = Rd<uint64_t>(seat + 0x158) != 0;
     s.priority = g_sp.seatPriority(seat);
     const uintptr_t owner = Rd<uint64_t>(seat + 8) & kPtrMask;
-    const char* name = owner ? VCall<const char*>(owner, actors::kEntityName) : nullptr;
+    const char* name = owner ? VCall<const char*>(owner, 0x78) : nullptr;
     strncpy_s(s.name, name ? name : "?", _TRUNCATE);
     return 1;
 }
@@ -748,7 +770,7 @@ static uint64_t OccupantAsRawId(uint64_t raw, uint64_t shipId, uint64_t seatId) 
 static uint64_t OccupantAsHandle(uintptr_t seat, uint64_t shipId, uint64_t seatId) {
     __try {
         uint64_t id = 0;
-        g_sp.handleToId(reinterpret_cast<const void*>(seat + actors::kSeatOccupant), &id);
+        g_sp.handleToId(reinterpret_cast<const void*>(seat + 0x158), &id);
         return IsActorEntity(id, shipId, seatId) ? id : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
@@ -787,7 +809,7 @@ static uint64_t PlacedCrewIn(uint64_t seatId) {
 
 static uint64_t DecodeOccupant(const SeatInfo& s, uint64_t shipId) {
     uint64_t raw = 0;
-    __try { raw = Rd<uint64_t>(s.seat + actors::kSeatOccupant); } __except (EXCEPTION_EXECUTE_HANDLER) { return kUnknownOccupant; }
+    __try { raw = Rd<uint64_t>(s.seat + 0x158); } __except (EXCEPTION_EXECUTE_HANDLER) { return kUnknownOccupant; }
     if (!raw) return 0;
 
     static const char* const kLayoutName[] = { "", "an entity handle", "a component pointer", "a raw entity id" };
@@ -809,7 +831,7 @@ static int EnumerateSeats(uintptr_t ship, uint64_t shipId) {
     const uintptr_t ports = EntityComponent(ship, "IItemPortContainer");
     if (!ports) return 0;
     const struct { void* invoke; uintptr_t manager; void* storage; } visitor = { reinterpret_cast<void*>(&CollectSeat), 1, nullptr };
-    g_sp.forEachSeat(VCall<uintptr_t>(ports, actors::kPortsSeatContainer), &visitor, actors::kSeatItemType);
+    g_sp.forEachSeat(VCall<uintptr_t>(ports, 0x778), &visitor, 193);
     const uint64_t me = LocalPlayerEntityId();
     for (int i = 0; i < g_seatListCount; ++i) {
         SeatInfo& s = g_seatList[i];
@@ -948,9 +970,9 @@ static bool EvictSeat(const SeatInfo& s) {
 }
 
 static const char* AddCrew(uint64_t shipId, uint64_t seatId, int npcIndex, DWORD now) {
-    if (g_crewJobCount >= kMaxCrewJobs) return "too many crew spawns in progress";
+    if (g_crewJobCount >= kMaxCrewJobs) return "слишком много одновременных запросов на экипаж";
     const char* npc = Menu_NpcName(npcIndex);
-    if (!npc || !*npc) return "pick an NPC in the NPC list first";
+    if (!npc || !*npc) return "сначала выберите NPC в списке";
     const double offset[3] = { 1.5, 1.5, 0.2 };
     uint64_t id = 0;
     if (const char* err = SpawnEntityNearPlayer(npc, offset, id)) return err;
@@ -1028,20 +1050,45 @@ static void SetTarget(uint64_t shipId, const char* name) {
 static const char* TargetShipImIn() {
     __try {
         uintptr_t actor, entity;
-        if (!GetLocalPlayer(actor, entity)) return "you're not spawned yet";
+        if (!GetLocalPlayer(actor, entity)) return "вы ещё не появились в игровом мире";
         const uintptr_t zone = VCall<uintptr_t>(entity, 0x6B8);
-        if (!zone) return "you're not in a zone";
+        if (!zone) return "вы вне игровой зоны";
         const uint64_t id = ZoneId(zone);
         const uintptr_t ship = EntityById(id);
-        if (!ship || !EntityComponent(ship, "IItemPortContainer")) return "you're not inside a ship - stand or sit in it first";
+        if (!ship || !EntityComponent(ship, "IItemPortContainer")) return "вы вне корабля; сначала зайдите или сядьте в него";
         const char* name = ZoneName(zone);
         g_target.shipId = id;
         strncpy_s(g_target.name, name ? name : "ship", _TRUNCATE);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return "fault while reading your ship";
+        return "ошибка чтения вашего корабля";
     }
     RefreshTargetSeats();
     return nullptr;
+}
+
+uint64_t TargetShipId() { return g_target.shipId; }
+
+int PlayerSeatLinkState() {
+    if (!g_sp.ok || !g_sp.isLinked) return -1;
+    __try {
+        uintptr_t actor = 0, entity = 0;
+        if (!GetLocalPlayer(actor, entity)) return -1;
+        return g_sp.isLinked(actor) ? 1 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
+
+uint64_t PlayerShipId() {
+    __try {
+        uintptr_t actor, entity;
+        if (!GetLocalPlayer(actor, entity)) return 0;
+        const uintptr_t zone = VCall<uintptr_t>(entity, 0x6B8);
+        if (!zone) return 0;
+        const uint64_t id = ZoneId(zone);
+        const uintptr_t ship = EntityById(id);
+        return ship && EntityComponent(ship, "IItemPortContainer") ? id : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
 }
 
 int Menu_GetSeats(MenuSeat* out, int max, char* shipName, size_t shipNameLen) {
@@ -1079,11 +1126,12 @@ void Menu_RequestStandAll()                                  { QueueSeatAction(S
 
 static struct {
     uint64_t id; DWORD since; DWORD lastSend; int sends; int evictions;
-    bool flightReady, replaceNpc, startedAboard, lastWasEvict, namedFallback, seatsLogged;
+    bool flightReady, replaceNpc, startedAboard, lastWasEvict, namedFallback, seatsLogged, powerCommandSent;
     int mode; uint64_t wantSeat; uint64_t sentSeat; char name[64]; char seatName[48];
 } g_seatJob;
 static SeatInfo g_lastSeat;
 static bool     g_haveLastSeat = false;
+static void TryEarlyFlightReady();
 
 static bool PlayerAboard(uint64_t shipId, const char* shipClass) {
     __try {
@@ -1189,6 +1237,9 @@ static SeatStep SeatPlayer(uintptr_t playerEntity) {
     default:
         break;
     }
+    // A new ship is already affected by gravity while boarding streams in.
+    // Send Flight Ready at its own pilot dashboard before waiting for occupancy.
+    TryEarlyFlightReady();
     if (!LinkEntityToSeat(playerEntity, s->seatId)) return SeatStep::NotReady;
     g_seatJob.sentSeat = s->seatId;
     Log("[ship] linking you into '%s' (priority %u%s)", s->name, s->priority, s->priority >= kPilotPriority ? ", pilot" : "");
@@ -1264,10 +1315,10 @@ static DWORD    g_shipItemsAt = 0;
 static uint64_t ItemParentId(uintptr_t entity) {
     __try {
         uint64_t port = 0;
-        VCall<void>(entity, actors::kEntityParentPort, &port, 0ull);
+        VCall<void>(entity, 0x150, &port, 0ull);
         if (!(port & kPtrMask)) return 0;
         uint64_t id = 0;
-        const uint64_t* owner = VCall<const uint64_t*>(port & kPtrMask, actors::kPortOwnerId, &id);
+        const uint64_t* owner = VCall<const uint64_t*>(port & kPtrMask, 0x8, &id);
         return owner ? *owner : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -1277,7 +1328,7 @@ static uint64_t ItemParentId(uintptr_t entity) {
 static void EntityNameOf(uintptr_t entity, char* out, size_t n) {
     strncpy_s(out, n, "?", _TRUNCATE);
     __try {
-        if (const char* name = VCall<const char*>(entity, actors::kEntityName)) strncpy_s(out, n, name, _TRUNCATE);
+        if (const char* name = VCall<const char*>(entity, 0x78)) strncpy_s(out, n, name, _TRUNCATE);
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
@@ -1311,6 +1362,21 @@ static int CollectShipItems(uint64_t shipId, DWORD now) {
     return g_shipItemCount;
 }
 
+int ShipPartComponents(uint64_t shipId, const char* type, uintptr_t* components, char (*names)[96], int max) {
+    if (!shipId) return 0;
+    const int n = CollectShipItems(shipId, GetTickCount());   // cached for 3 s
+    int found = 0;
+    for (int i = 0; i < n && found < max; ++i) {
+        uintptr_t c = 0;
+        __try { c = EntityComponent(g_shipItems[i].entity, type); } __except (EXCEPTION_EXECUTE_HANDLER) { c = 0; }
+        if (!c) continue;
+        components[found] = c;
+        strcpy_s(names[found], 96, g_shipItems[i].name);
+        ++found;
+    }
+    return found;
+}
+
 // --- power ----------------------------------------------------------------------------------
 //
 // Powering on uses the game's own Flight Ready dashboard event (the same thing the R key ends up
@@ -1325,9 +1391,9 @@ static uintptr_t DashboardOn(uintptr_t entity) {
 
 // The seat itself (Perseus-style "SeatDashboard"), then the ship, then any part of the ship that has
 // a dashboard - preferring one mounted on the pilot seat (F8C, Moth and most smaller ships).
-static uintptr_t FindDashboard(uint64_t shipId, uint64_t seatId) {
+static uintptr_t FindDashboard(uint64_t shipId, uint64_t seatId, bool pilotOnly = false) {
     if (const uintptr_t d = DashboardOn(EntityByIdSafe(seatId))) return d;
-    if (const uintptr_t d = DashboardOn(EntityByIdSafe(shipId))) return d;
+    if (!pilotOnly) if (const uintptr_t d = DashboardOn(EntityByIdSafe(shipId))) return d;
     const int n = CollectShipItems(shipId, GetTickCount());
     uintptr_t any = 0;
     for (int i = 0; i < n; ++i) {
@@ -1339,6 +1405,7 @@ static uintptr_t FindDashboard(uint64_t shipId, uint64_t seatId) {
         }
         if (!any) any = d;
     }
+    if (pilotOnly) return 0; // A turret/other seat must not control startup.
     if (any) Log("[ship] using the first dashboard found on the ship");
     return any;
 }
@@ -1354,6 +1421,19 @@ static bool SendDashEvent(ToggleFlightReadyFn send, uintptr_t dashboard) {
     }
 }
 
+static void TryEarlyFlightReady() {
+    if (!g_seatJob.id || !g_seatJob.flightReady || g_seatJob.powerCommandSent ||
+        !g_haveLastSeat || g_lastSeat.priority < kPilotPriority ||
+        (g_lastSeat.state != SeatState_Empty && g_lastSeat.state != SeatState_You)) return;
+    const uintptr_t dashboard = FindDashboard(g_seatJob.id, g_lastSeat.seatId, true);
+    if (!SendDashEvent(g_sp.toggleFlightReady, dashboard)) return;
+    // Flight Ready is a toggle. Never send it again at boarding completion.
+    g_seatJob.powerCommandSent = true;
+    Log("[ship] early Flight Ready dispatched: ship=%llu pilot=%llu; engine readiness not verified",
+        g_seatJob.id, g_lastSeat.seatId);
+    SetMenuStatus("%s: команда включения отправлена; ожидается посадка в кресло пилота.", g_seatJob.name);
+}
+
 static void StartPowerJob(uint64_t shipId, uint64_t seatId, const char* name, DWORD at, DWORD wait) {
     g_powerJob = {};
     g_powerJob.shipId = shipId;
@@ -1365,9 +1445,9 @@ static void StartPowerJob(uint64_t shipId, uint64_t seatId, const char* name, DW
 
 static void RunPowerJob(DWORD now) {
     if (!g_powerJob.shipId || static_cast<LONG>(now - g_powerJob.at) < 0) return;
-    const uintptr_t dashboard = g_sp.toggleFlightReady ? FindDashboard(g_powerJob.shipId, g_powerJob.seatId) : 0;
+    const uintptr_t dashboard = g_sp.toggleFlightReady ? FindDashboard(g_powerJob.shipId, g_powerJob.seatId, true) : 0;
     if (dashboard && SendDashEvent(g_sp.toggleFlightReady, dashboard)) {
-        SetMenuStatus("%s powered on - sent the game's Flight Ready event to the pilot dashboard.", g_powerJob.name);
+        SetMenuStatus("%s: команда готовности к полёту отправлена. Проверьте питание и двигатели на HUD.", g_powerJob.name);
         g_powerJob.shipId = 0;
         return;
     }
@@ -1379,9 +1459,9 @@ static void RunPowerJob(DWORD now) {
     if (g_sp.toggleFlightReady) Log("[ship] no seat dashboard on the %s; falling back to the R key", g_powerJob.name);
     if (GameHasFocus()) {
         PressFlightReadyKey();
-        SetMenuStatus("Couldn't reach the %s's dashboard directly - pressed Flight Ready (R) for you.", g_powerJob.name);
+        SetMenuStatus("%s: панель недоступна, отправлено нажатие R для готовности к полёту.", g_powerJob.name);
     } else {
-        SetMenuStatus("Couldn't reach the %s's dashboard. Press R (Flight Ready) to power up.", g_powerJob.name);
+        SetMenuStatus("%s: панель недоступна. Нажмите R, чтобы включить корабль.", g_powerJob.name);
     }
     g_powerJob.shipId = 0;
 }
@@ -1389,18 +1469,20 @@ static void RunPowerJob(DWORD now) {
 static void FinishSeatJob(DWORD now) {
     const bool have = g_haveLastSeat;
     const bool pilot = have && g_lastSeat.priority >= kPilotPriority;
-    if (pilot && g_seatJob.flightReady) {
-        StartPowerJob(g_seatJob.id, g_lastSeat.seatId, g_seatJob.name, now + 1500, 20000);
-        SetMenuStatus("You're in the %s's pilot seat - powering up...", g_seatJob.name);
+    if (pilot && g_seatJob.powerCommandSent) {
+        SetMenuStatus("Вы в кресле пилота %s. Команда включения уже отправлена; проверьте двигатели на HUD.", g_seatJob.name);
+    } else if (pilot && g_seatJob.flightReady) {
+        StartPowerJob(g_seatJob.id, g_lastSeat.seatId, g_seatJob.name, now, 20000);
+        SetMenuStatus("Вы в кресле пилота %s. Включение питания…", g_seatJob.name);
     } else if (pilot) {
-        SetMenuStatus("You're in the %s's pilot seat ('%s'). Press R (Flight Ready) to power up.", g_seatJob.name, g_lastSeat.name);
+        SetMenuStatus("Вы в кресле пилота %s («%s»). Нажмите R для включения корабля.", g_seatJob.name, g_lastSeat.name);
     } else if (have && g_seatJob.mode == SeatMode_Pilot && !g_seatJob.wantSeat) {
-        SetMenuStatus("You're in the %s, but its pilot seat wasn't free%s - you got '%s'.", g_seatJob.name,
+        SetMenuStatus("Вы в %s, но кресло пилота занято%s. Ваше кресло: «%s».", g_seatJob.name,
                       g_seatJob.replaceNpc ? "" : " (tick 'replace NPC' to take it)", g_lastSeat.name);
     } else if (have) {
-        SetMenuStatus("You're in '%s' on the %s.", g_lastSeat.name, g_seatJob.name);
+        SetMenuStatus("Вы в кресле «%s» корабля %s.", g_lastSeat.name, g_seatJob.name);
     } else {
-        SetMenuStatus("You're in the %s. Have fun!", g_seatJob.name);
+        SetMenuStatus("Вы на борту %s. Приятного полёта!", g_seatJob.name);
     }
     g_seatJob.id = 0;
     RefreshTargetSeats();
@@ -1410,11 +1492,12 @@ static void UpdateSeatJob(DWORD now) {
     static DWORD lastCheck = 0;
     if (!g_seatJob.id || now - lastCheck < 500) return;
     lastCheck = now;
+    TryEarlyFlightReady();
     if (g_seatJob.sends && now - g_seatJob.lastSend >= 1500) {
         if (SeatJobDone()) { FinishSeatJob(now); return; }
     }
     if (now - g_seatJob.since > 180000) {
-        SetMenuStatus("%s spawned, but I couldn't get you aboard within 3 minutes.", g_seatJob.name);
+        SetMenuStatus("%s создан, но посадка на борт за 3 минуты не удалась.", g_seatJob.name);
         g_seatJob.id = 0;
         return;
     }
@@ -1424,26 +1507,26 @@ static void UpdateSeatJob(DWORD now) {
     case SeatStep::NoSeat:   g_seatJob.lastSend = now; g_seatJob.lastWasEvict = false; break;
     case SeatStep::Blocked:
         if (!g_haveLastSeat)
-            SetMenuStatus("That seat isn't on the %s any more - refresh the list.", g_seatJob.name);
+            SetMenuStatus("Этого кресла больше нет на %s. Обновите список.", g_seatJob.name);
         else if (g_lastSeat.state == SeatState_Npc && g_seatJob.evictions > 3)
-            SetMenuStatus("The NPC in '%s' keeps coming back - try another seat.", g_lastSeat.name);
+            SetMenuStatus("NPC возвращается в «%s». Попробуйте другое кресло.", g_lastSeat.name);
         else if (g_lastSeat.state == SeatState_Npc)
-            SetMenuStatus("'%s' has an NPC in it - tick 'replace NPC' or kick it first.", g_lastSeat.name);
+            SetMenuStatus("В «%s» сидит NPC. Включите замену NPC или сначала уберите его.", g_lastSeat.name);
         else
-            SetMenuStatus("'%s' is taken by someone I can't identify, so I left it.", g_lastSeat.name);
+            SetMenuStatus("В «%s» неизвестный персонаж. Кресло оставлено без изменений.", g_lastSeat.name);
         g_seatJob.id = 0;
         RefreshTargetSeats();
         break;
     case SeatStep::Evicting:
         g_seatJob.lastSend = now;
         g_seatJob.lastWasEvict = true;
-        SetMenuStatus("Removing the NPC from '%s' on the %s...", g_lastSeat.name, g_seatJob.name);
+        SetMenuStatus("Удаление NPC из «%s» на %s…", g_lastSeat.name, g_seatJob.name);
         break;
-    case SeatStep::Fault:    SetMenuStatus("Seating failed (fault)."); g_seatJob.id = 0; break;
+    case SeatStep::Fault:    SetMenuStatus("Ошибка посадки в кресло."); g_seatJob.id = 0; break;
     case SeatStep::Sent:
         g_seatJob.lastSend = now;
         g_seatJob.lastWasEvict = false;
-        if (++g_seatJob.sends > 8) { SetMenuStatus("Asked %s to seat you 8 times; it didn't take.", g_seatJob.name); g_seatJob.id = 0; }
+        if (++g_seatJob.sends > 8) { SetMenuStatus("%s: восемь попыток посадки не дали результата.", g_seatJob.name); g_seatJob.id = 0; }
         else Log("[ship] seat request %d sent to %s", g_seatJob.sends, g_seatJob.name);
         break;
     }
@@ -1459,40 +1542,40 @@ static void ProcessSeatAction(DWORD now) {
     if (act.kind == SA_None) return;
 
     if (act.kind == SA_TargetMine) {
-        if (const char* err = TargetShipImIn()) SetMenuStatus("Can't pick your ship: %s", err);
-        else SetMenuStatus("Crew & seats now shows the %s.", g_target.name);
+        if (const char* err = TargetShipImIn()) SetMenuStatus("Не удалось выбрать ваш корабль: %s", err);
+        else SetMenuStatus("На вкладке «Экипаж» выбран %s.", g_target.name);
         return;
     }
-    if (!SeatControl()) { SetMenuStatus("Seat control isn't available in this game version."); return; }
-    if (!g_target.shipId) { SetMenuStatus("Spawn a ship first (or press 'Use the ship I'm in')."); return; }
+    if (!SeatControl()) { SetMenuStatus("Управление креслами недоступно в этой версии игры."); return; }
+    if (!g_target.shipId) { SetMenuStatus("Сначала создайте корабль или нажмите «Выбрать мой корабль»."); return; }
     const int n = EnumerateShipSeats(g_target.shipId);
-    if (n <= 0) { SetMenuStatus("The %s isn't loaded (or has no seats).", g_target.name); PublishSeats(n); return; }
+    if (n <= 0) { SetMenuStatus("%s не загружен или не имеет кресел.", g_target.name); PublishSeats(n); return; }
     const SeatInfo* seat = act.seatId ? SeatById(act.seatId) : nullptr;
 
     switch (act.kind) {
     case SA_Sit:
-        if (!seat) { SetMenuStatus("That seat is gone - refresh the list."); break; }
+        if (!seat) { SetMenuStatus("Кресла больше нет. Обновите список."); break; }
         StartSeatJob(g_target.shipId, g_target.name, SeatMode_Pilot, "", act.replace, false, seat->seatId, now);
-        SetMenuStatus("Moving you to '%s'...", seat->name);
+        SetMenuStatus("Посадка в «%s»…", seat->name);
         break;
     case SA_Kick:
-        if (!seat) { SetMenuStatus("That seat is gone - refresh the list."); break; }
-        if (seat->state == SeatState_Npc) { const SeatInfo copy = *seat; EvictSeat(copy); SetMenuStatus("Removed the NPC from '%s'.", copy.name); }
-        else if (seat->state == SeatState_Taken) SetMenuStatus("Can't tell who is in '%s', so I left them.", seat->name);
-        else SetMenuStatus("There's no NPC in '%s'.", seat->name);
+        if (!seat) { SetMenuStatus("Кресла больше нет. Обновите список."); break; }
+        if (seat->state == SeatState_Npc) { const SeatInfo copy = *seat; EvictSeat(copy); SetMenuStatus("NPC убран из «%s».", copy.name); }
+        else if (seat->state == SeatState_Taken) SetMenuStatus("В «%s» неизвестный персонаж. Он оставлен на месте.", seat->name);
+        else SetMenuStatus("В «%s» нет NPC.", seat->name);
         break;
     case SA_StandUp:
-        if (!seat) { SetMenuStatus("That seat is gone - refresh the list."); break; }
+        if (!seat) { SetMenuStatus("Кресла больше нет. Обновите список."); break; }
         if (seat->state == SeatState_You)
-            SetMenuStatus(UnlinkEntity(LocalPlayerEntity()) ? "You got out of '%s'." : "Couldn't get you out of '%s'.", seat->name);
+            SetMenuStatus(UnlinkEntity(LocalPlayerEntity()) ? "Вы встали из «%s»." : "Не удалось встать из «%s».", seat->name);
         else if (seat->state == SeatState_Npc) {
             const SeatInfo copy = *seat;
             const bool ok = UnlinkEntity(EntityByIdSafe(copy.occupant));
             if (ok) ForgetPlacedCrew(copy.occupant);
-            SetMenuStatus(ok ? "The NPC in '%s' stood up." : "Couldn't get the NPC out of '%s'.", copy.name);
+            SetMenuStatus(ok ? "NPC встал из «%s»." : "Не удалось поднять NPC из «%s».", copy.name);
         }
-        else if (seat->state == SeatState_Taken) SetMenuStatus("Can't tell who is in '%s', so I left them.", seat->name);
-        else SetMenuStatus("'%s' is already empty.", seat->name);
+        else if (seat->state == SeatState_Taken) SetMenuStatus("В «%s» неизвестный персонаж. Он оставлен на месте.", seat->name);
+        else SetMenuStatus("«%s» уже свободно.", seat->name);
         break;
     case SA_StandAll: {
         uint64_t npcs[kMaxSeats];
@@ -1501,15 +1584,15 @@ static void ProcessSeatAction(DWORD now) {
             if (g_seatList[i].state == SeatState_Npc) npcs[count++] = g_seatList[i].occupant;
         for (int i = 0; i < count; ++i)
             if (UnlinkEntity(EntityByIdSafe(npcs[i]))) { ForgetPlacedCrew(npcs[i]); ++stood; }
-        SetMenuStatus("%d of %d NPCs on the %s stood up.", stood, count, g_target.name);
+        SetMenuStatus("Поднялись NPC: %d из %d на %s.", stood, count, g_target.name);
         break;
     }
     case SA_AddCrew: {
-        if (!seat) { SetMenuStatus("That seat is gone - refresh the list."); break; }
-        if (seat->state != SeatState_Empty) { SetMenuStatus("'%s' isn't empty - kick its occupant first.", seat->name); break; }
+        if (!seat) { SetMenuStatus("Кресла больше нет. Обновите список."); break; }
+        if (seat->state != SeatState_Empty) { SetMenuStatus("«%s» занято. Сначала уберите сидящего.", seat->name); break; }
         const SeatInfo copy = *seat;
-        if (const char* err = AddCrew(g_target.shipId, copy.seatId, act.npc, now)) SetMenuStatus("Adding crew failed: %s", err);
-        else SetMenuStatus("Seating %s in '%s'...", Menu_NpcName(act.npc), copy.name);
+        if (const char* err = AddCrew(g_target.shipId, copy.seatId, act.npc, now)) SetMenuStatus("Не удалось добавить экипаж: %s", err);
+        else SetMenuStatus("Посадка %s в «%s»…", Menu_NpcName(act.npc), copy.name);
         break;
     }
     case SA_FillCrew: {
@@ -1520,8 +1603,8 @@ static void ProcessSeatAction(DWORD now) {
         const char* err = nullptr;
         for (int i = 0; i < count && !err; ++i)
             if (!(err = AddCrew(g_target.shipId, empty[i], act.npc, now))) ++added;
-        if (err && !added) SetMenuStatus("Filling seats failed: %s", err);
-        else SetMenuStatus("Seating %d x %s on the %s...", added, Menu_NpcName(act.npc), g_target.name);
+        if (err && !added) SetMenuStatus("Не удалось занять кресла: %s", err);
+        else SetMenuStatus("Посадка %d NPC класса %s на %s…", added, Menu_NpcName(act.npc), g_target.name);
         break;
     }
     case SA_ClearCrew: {
@@ -1530,12 +1613,12 @@ static void ProcessSeatAction(DWORD now) {
         for (int i = 0; i < g_seatListCount; ++i)
             if (g_seatList[i].state == SeatState_Npc) npcs[count++] = g_seatList[i];
         for (int i = 0; i < count; ++i) EvictSeat(npcs[i]);
-        SetMenuStatus("Removed %d NPC crew from the %s.", count, g_target.name);
+        SetMenuStatus("Удалено %d NPC экипажа с %s.", count, g_target.name);
         break;
     }
     case SA_FlightReady: {
         const SeatInfo* pilot = PilotSeat();
-        if (!pilot || !g_sp.toggleFlightReady) { SetMenuStatus("Flight Ready event not available - press R in the pilot seat."); break; }
+        if (!pilot || !g_sp.toggleFlightReady) { SetMenuStatus("Команда готовности к полёту недоступна. Нажмите R в кресле пилота."); break; }
         StartPowerJob(g_target.shipId, pilot->seatId, g_target.name, now, 3000);
         break;
     }
@@ -1544,20 +1627,109 @@ static void ProcessSeatAction(DWORD now) {
     RefreshTargetSeats();
 }
 
-static void StartDaymarArrival(const char* shipClass, DWORD now) {
+static void StartPlaceArrival(const char* shipClass, DWORD now) {
     uint64_t id = 0;
-    if (const char* err = SpawnShipAboveDaymar(shipClass, id)) {
-        SetMenuStatus("Going to Daymar failed: %s", err);
+    if (const char* err = SpawnShipAbovePlace(shipClass, g_startPlaceEntity, g_startWorld, g_startAlt, id)) {
+        SetMenuStatus("Не удалось переместиться к '%s': %s", g_startPlaceName[0] ? g_startPlaceName : g_startPlaceEntity, err);
         return;
     }
     SetTarget(id, shipClass);
     StartSeatJob(id, shipClass, SeatMode_Pilot, "", true, true, 0, now);
-    SetMenuStatus("Spawning %s %.0f km over Daymar - you'll be put in its pilot seat, then fly down and land.",
+    SetMenuStatus("Создание %s на %.0f м над '%s'. После посадки в кресло пилота можно снижаться.",
+                  shipClass, (double)g_startAlt, g_startPlaceName[0] ? g_startPlaceName : g_startPlaceEntity);
+}
+
+static void StartDaymarArrival(const char* shipClass, DWORD now) {
+    uint64_t id = 0;
+    if (const char* err = SpawnShipAboveDaymar(shipClass, id)) {
+        SetMenuStatus("Не удалось переместиться к Daymar: %s", err);
+        return;
+    }
+    SetTarget(id, shipClass);
+    StartSeatJob(id, shipClass, SeatMode_Pilot, "", true, true, 0, now);
+    SetMenuStatus("Создание %s на %.0f км над Daymar. После посадки в кресло пилота можно снижаться.",
                   shipClass, kArrivalAltitude / 1000);
+}
+
+static void ProcessNoclip() {
+    AcquireSRWLockExclusive(&g_menuLock);
+    const auto req = g_noclipRequest;
+    g_noclipRequest.modePending = g_noclipRequest.speedPending = false;
+    ReleaseSRWLockExclusive(&g_menuLock);
+    if (req.speedPending && g_sp.gameCVars && g_sp.flySpeedOffset) {
+        __try {
+            if (const uintptr_t cvars = *g_sp.gameCVars) *reinterpret_cast<float*>(cvars + g_sp.flySpeedOffset) = req.speed;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    if (!req.modePending) return;
+    if (!g_sp.requestFlyMode || !g_sp.actorLink) { SetMenuStatus("Полёт сквозь объекты недоступен: режим не найден."); return; }
+    const char* err = nullptr;
+    __try {
+        uintptr_t actor, entity;
+        if (!GetLocalPlayer(actor, entity)) err = "вы ещё не появились в игровом мире";
+        else if (const uintptr_t comp = EntityComponent(entity, "Actor")) g_sp.requestFlyMode(g_sp.actorLink(comp), req.on ? 2 : 0);
+        else err = "no Actor component";
+    } __except (EXCEPTION_EXECUTE_HANDLER) { err = "fault"; }
+    if (err) SetMenuStatus("Не удалось переключить полёт сквозь объекты (%s): %s", req.on ? "on" : "off", err);
+    else SetMenuStatus("Полёт сквозь объекты: %s (скорость %.0f).", req.on ? "on" : "off", req.speed);
+}
+
+static void ProcessGodMode(DWORD now) {
+    static DWORD lastCheck = 0;
+    static bool  wasOn = false;
+    if (!g_sp.setGodMode || now - lastCheck < 500) return;
+    lastCheck = now;
+    const bool on = g_godModeOn != 0;
+    if (!on && !wasOn) return;
+    __try {
+        uintptr_t actor, entity;
+        if (!GetLocalPlayer(actor, entity)) return;
+        const uintptr_t comp = EntityComponent(entity, "Actor");
+        const uintptr_t data = comp ? Rd<uintptr_t>(comp + 0x208) : 0;
+        if (!data) return;
+        const uintptr_t state = data + 0x27F0;
+        const uint8_t want = on ? 2 : 0;
+        if (Rd<uint8_t>(state + g_sp.godModeByte) != want) {
+            g_sp.setGodMode(state, want);
+            Log("[god] god mode %s", on ? "on (no damage)" : "off");
+        }
+        wasOn = on;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
 void ProcessShipMenu(DWORD now) {
     if (!g_sp.ok) return;
+    // Persistent owned fleet: only the menu route is connected; ASOP/ATC is not.
+    static uint64_t ownedEntity = 0;
+    static DWORD ownedStarted = 0;
+    char ownedClass[201] = {};
+    if (Bridge_TakeSpawn(ownedClass, sizeof(ownedClass))) {
+        uint64_t id = 0;
+        const char* err = SpawnShipAbovePlayer(ownedClass, 30.0, id);
+        if (err || !id) {
+            Log("[bridge] создание не подтверждено: %s", err ? err : "нет entity ID");
+            Bridge_Uncertain();
+        } else {
+            ownedEntity = id;
+            ownedStarted = now;
+            RegisterPlayerVehicle(id);
+            SetTarget(id, ownedClass);
+            StartSeatJob(id, ownedClass, SeatMode_Pilot, nullptr, true, true, 0, now);
+            SetMenuStatus("Корабль запрошен. Сервер подтвердит создание после появления сущности; посадка проверяется отдельно.");
+        }
+    }
+    if (ownedEntity) {
+        if (EntityByIdSafe(ownedEntity)) {
+            Log("[bridge] entity появилась: %llu; посадка и груз не подтверждены", static_cast<unsigned long long>(ownedEntity));
+            Bridge_ConfirmedEntity(ownedEntity);
+            ownedEntity = 0;
+        } else if (now - ownedStarted > 180000) {
+            Bridge_Uncertain();
+            ownedEntity = 0;
+        }
+    }
+    ProcessNoclip();
+    ProcessGodMode(now);
     RefreshEnemySide();
     if (g_menuShipCount < 0 && g_menuWantShips) {
         uintptr_t actor, entity;
@@ -1580,7 +1752,7 @@ void ProcessShipMenu(DWORD now) {
     if (classReq.pending && classReq.cls[0]) {
         uint64_t id = 0;
         if (const char* err = SpawnShipAbovePlayer(classReq.cls, classReq.height, id))
-            SetMenuStatus("Spawning %s failed: %s", classReq.cls, err);
+            SetMenuStatus("Не удалось создать %s: %s", classReq.cls, err);
         else if (classReq.enemyWing) {
             SetTarget(id, classReq.cls);   // the Bengal itself, like the plain Bengal row; the wing ships are not targeted
             // The wing goes 300 m up — the height the menu's own hint promises for
@@ -1592,36 +1764,36 @@ void ProcessShipMenu(DWORD now) {
                 if (const char* err = SpawnShipAbovePlayer(c, 300.0, wingId)) { Log("[ship] enemy wing: %s failed: %s", c, err); continue; }
                 ++wing;
             }
-            SetMenuStatus("%s spawned %.0f m above you; %d of 3 enemy wing ships came in at 300 m.",
+            SetMenuStatus("%s создан на %.0f м выше вас; вражеских кораблей на 300 м: %d из 3.",
                           classReq.cls, classReq.height, wing);
         } else if (!classReq.sit) {
             SetTarget(id, classReq.cls);
-            SetMenuStatus("Spawning %s %.0f m above you (big ships take up to a minute).", classReq.cls, classReq.height);
+            SetMenuStatus("Создание %s на %.0f м выше вас. Большие корабли загружаются до минуты.", classReq.cls, classReq.height);
         } else {
             SetTarget(id, classReq.cls);
             StartSeatJob(id, classReq.cls, SeatMode_Pilot, nullptr, true, classReq.flightReady, 0, now);
-            SetMenuStatus("Spawning %s - you'll be put in the pilot seat as soon as it's there (big ships take up to a minute).", classReq.cls);
+            SetMenuStatus("Создание %s с посадкой в кресло пилота. Большие корабли загружаются до минуты.", classReq.cls);
         }
     } else if (req.pending && req.index >= 0 && req.index < g_menuShipCount) {
         const char* name = g_menuShips[req.index].name;
         const MenuSpawnOptions& o = req.opt;
         uint64_t id = 0;
         if (const char* err = SpawnShipAbovePlayer(name, o.height, id)) {
-            SetMenuStatus("Spawning %s failed: %s", name, err);
+            SetMenuStatus("Не удалось создать %s: %s", name, err);
         } else {
             SetTarget(id, name);
             switch (o.seatMode) {
             case SeatMode_None:
-                SetMenuStatus("Spawning %s %.0f m above you (big ships take up to a minute).", name, o.height);
+                SetMenuStatus("Создание %s на %.0f м выше вас. Большие корабли загружаются до минуты.", name, o.height);
                 break;
             case SeatMode_PickLater:
-                SetMenuStatus("Spawning %s - pick a seat under Crew & seats once it has loaded.", name);
+                SetMenuStatus("Создание %s. После загрузки выберите кресло на вкладке «Экипаж».", name);
                 break;
             default: {
                 const bool named = o.seatMode == SeatMode_Named && o.seatName[0];
                 StartSeatJob(id, name, named ? SeatMode_Named : SeatMode_Pilot, o.seatName, o.replaceNpc, o.flightReady, 0, now);
-                if (named) SetMenuStatus("Spawning %s - you'll be put in a '%s' seat as soon as it's there.", name, o.seatName);
-                else SetMenuStatus("Spawning %s - you'll be put in the pilot seat as soon as it's there (big ships take up to a minute).", name);
+                if (named) SetMenuStatus("Создание %s с посадкой в кресло «%s».", name, o.seatName);
+                else SetMenuStatus("Создание %s с посадкой в кресло пилота. Большие корабли загружаются до минуты.", name);
                 break;
             }
             }
@@ -1654,7 +1826,7 @@ void ProcessShipMenu(DWORD now) {
         }
     }
 
-    if (g_startDaymarPending) {
+    if (g_startDaymarPending || g_startPlacePending) {
         static DWORD liveSince = 0;
         uintptr_t actor, entity;
         bool live = false;
@@ -1662,8 +1834,8 @@ void ProcessShipMenu(DWORD now) {
         if (!live) liveSince = 0;
         else if (!liveSince) liveSince = now;
         else if (now - liveSince > 10000) {
-            g_startDaymarPending = false;
-            StartDaymarArrival(g_startShip, now);
+            if (g_startPlacePending) { g_startPlacePending = false; StartPlaceArrival(g_startShip, now); }
+            else { g_startDaymarPending = false; StartDaymarArrival(g_startShip, now); }
         }
     }
 

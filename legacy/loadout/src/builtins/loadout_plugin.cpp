@@ -6,12 +6,12 @@
 // items.txt and outfits.txt once you're in the universe and equip on the game thread. The
 // mechanics stay in loadout.cpp and outfits.cpp.
 #include "builtins.h"
-#include "build_menu.h"
 #include "tabs.h"
 #include "../loadout.h"
 #include "../menu.h"
 #include "../outfits.h"
 #include "../teleport.h"
+#include "../version.h"
 #include <cstdio>
 
 namespace {
@@ -100,21 +100,21 @@ const sco_plugin_info* LoadoutQuery() { return &kInfo; }
 sco_result LoadoutLoad(const sco_api* api, sco_plugin* self) {
     const sco_arg_def items[1] = { BuiltinArg("items", SCO_ARG_STRING, "Item names from items.txt, separated by spaces or commas") };
     const sco_arg_def outfit[1] = { BuiltinArg("outfit", SCO_ARG_STRING, "Outfit name, as in outfits.txt") };
-    sco_result r = RegisterBuiltinCommand(api, self, kCap, "loadout.equip", "Equip gear",
+    sco_result r = RegisterBuiltinCommand(api, self, kCap, "loadout.equip", "Надеть снаряжение",
         "Equips these items, at most one per slot, as the gear menu's Equip gear does", Equip, items, 1);
-    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "loadout.wear", "Wear SQ42 outfit",
+    if (r == SCO_OK) r = RegisterBuiltinCommand(api, self, kCap, "loadout.wear", "Надеть комплект SQ42",
         "Wears a Squadron 42 outfit, as the Squadron 42 tab does", Wear, outfit, 1);
     if (r == SCO_OK) r = api->subscribe(self, "tick", OnTick, nullptr);
     if (r != SCO_OK) return r;   // the host releases what was registered
     // Its page of the menu (and keys), through sco.ui; the menu shell draws it (tabs.h).
-    RegisterPlayerTab(api, self);
+    RegisterBuiltinTab(api, self, "loadout.player", "Игрок", kTabPlayer, DrawPlayerTab);
     RegisterBuiltinTab(api, self, "loadout.sq42", "Squadron 42", kTabSq42, DrawSq42Tab);
     g_ticking = true;
     return SCO_OK;
 }
 
 // A crash leaves g_ticking set, so dllmain doesn't take the loadout tick back.
-void LoadoutUnload() { g_ticking = false; BuildMenuUseApi(nullptr, nullptr); }
+void LoadoutUnload() { g_ticking = false; }
 
 }  // namespace
 

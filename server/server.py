@@ -7,7 +7,6 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
-import math
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import secrets
@@ -17,25 +16,15 @@ import subprocess
 import tempfile
 import uuid
 import webbrowser
-from catalog import Catalog
-from game_catalog import GameCatalog
-import operations
-from log_observer import LogObserver
 
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-VERSION = '0.3.4'
+VERSION = '0.2.0'
 LIMIT = 64 * 1024
 MAX_CREDITS = 9_000_000_000_000
-# Catalog files: a version younger than CATALOG_SETTLE seconds is shown as "updating" (the last
-# complete one stays in use); a file that vanished is bridged for CATALOG_GRACE seconds (rename/copy).
-CATALOG_SETTLE = 1.0
-CATALOG_GRACE = 15.0
 
-
-import acquisition as acq
 
 class Problem(Exception):
     def __init__(self, status, message):
@@ -102,9 +91,6 @@ class Store:
                 PRAGMA user_version=2;
                 COMMIT;
             ''')
-            acq.ensure_schema(db)
-            operations.ensure_schema(db)
-        self.game_catalog = GameCatalog(self.path.parent / 'game-catalog')
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
@@ -132,26 +118,6 @@ class Store:
             db.execute('COMMIT')
             return result
 
-    @staticmethod
-    def fields(data, allowed):
-        if set(data)-allowed:raise Problem(400, 'Unexpected request fields.')
-
-    def shops(self):
-        with closing(self.connect()) as db:
-            db.execute('BEGIN')
-            result = {'currency':'LOCAL_CREDIT','physical_delivery':False,
-                    'offers':[dict(r) for r in db.execute("SELECT o.shop_id,o.item_class,o.source_id,o.currency,o.version,CASE WHEN s.authoritative=1 THEN o.unit_price END AS unit_price,CASE WHEN s.authoritative=1 THEN o.stock END AS stock,s.label AS source_label,s.kind AS source_kind,s.authoritative FROM acq_offer o JOIN acq_price_source s ON s.id=o.source_id ORDER BY shop_id,item_class")],
-                    'holdings':[dict(r) for r in db.execute('SELECT * FROM acq_holding WHERE profile_id=1')],
-                    'purchases':[json.loads(r[0]) for r in db.execute('SELECT receipt FROM acq_purchase WHERE profile_id=1 ORDER BY rowid DESC LIMIT 100')]}
-            for offer in result['offers']:
-                offer['status'] = ('catalog_changed' if self.stale_catalog_source(offer['source_id']) else
-                                   'not_authoritative' if not offer['authoritative'] else
-                                   'unknown_price' if offer['unit_price'] is None else
-                                   'unknown_stock' if offer['stock'] is None else
-                                   'out_of_stock' if offer['stock'] == 0 else 'available')
-            db.execute('COMMIT')
-            return result
-
     def backup(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'offline.sqlite3'
@@ -159,18 +125,11 @@ class Store:
                 src.backup(dst)
             return path.read_bytes()
 
-    def stale_catalog_source(self, source):
-        current = getattr(self.game_catalog, 'digest', None) or '-'
-        return source.startswith('catalog-local-') and source != 'catalog-local-' + current[:12]
-
     def mutate(self, operation, data, key):
         if not isinstance(data, dict):
             raise Problem(400, 'Тело JSON должно быть объектом.')
         if not isinstance(key, str) or not 1 <= len(key) <= 100 or not key.isascii() or any(ord(c) < 33 for c in key):
             raise Problem(400, 'Provide an Idempotency-Key header (1-100 printable ASCII characters).')
-        if operation == '/shops/quote':
-            with closing(self.connect()) as db:
-                return self.apply(db, operation, data, key)
         digest = hashlib.sha256((operation + '\n' + json.dumps(data, sort_keys=True, separators=(',', ':'), allow_nan=False)).encode()).hexdigest()
         with closing(self.connect()) as db:
             db.execute('BEGIN IMMEDIATE')
@@ -181,7 +140,7 @@ class Store:
                         raise Problem(409, 'Ключ повтора уже использован для другого запроса.')
                     db.execute('ROLLBACK')
                     return json.loads(previous['response'])
-                result = self.apply(db, operation, data, key)
+                result = self.apply(db, operation, data)
                 db.execute('INSERT INTO events(operation,details) VALUES(?,?)', (operation, json.dumps(result)))
                 db.execute('INSERT INTO requests VALUES(?,?,?)', (key, digest, json.dumps(result)))
                 db.execute('COMMIT')
@@ -191,59 +150,7 @@ class Store:
                     db.execute('ROLLBACK')
                 raise
 
-    def apply(self, db, op, data, key=None):
-        if op.startswith('/tools/'):
-            try:return operations.apply(db,op,data)
-            except ValueError as error:raise Problem(400,str(error)) from error
-        if op.startswith('/shops/'):
-            try:
-                principal=acq.principal_from_server_auth(True)  # HTTP guard has passed; Store is a trusted local interface.
-                if op == '/shops/catalog-offer':
-                    self.fields(data,{'shop_id','item_class','stock','use_base_price','expected_version','rounding'})
-                    if data.get('use_base_price')is not True:
-                        raise Problem(400,'Подтвердите перенос числовой базовой цены в LOCAL_CREDIT для локального учёта.')
-                    try:offer,price=self.game_catalog.local_offer(data.get('shop_id'),data.get('item_class'),data.get('rounding','exact'))
-                    except ValueError as error:raise Problem(400,str(error)) from error
-                    stock=integer(data,'stock',0,1000000)
-                    source='catalog-local-'+self.game_catalog.digest[:12]
-                    if not db.execute('SELECT 1 FROM acq_price_source WHERE id=?',(source,)).fetchone():
-                        acq.register_source(db,source,'owner_declared',True,'Локальный учёт по базовым ценам игры; остаток задан владельцем; '+self.game_catalog.digest[:12])
-                    local_shop='local-'+hashlib.sha256(offer['shop_id'].encode()).hexdigest()[:20]
-                    return acq.put_offer(db,source,local_shop,offer['item_class'],price,stock,data.get('expected_version'))
-                if op == '/shops/source':
-                    self.fields(data, {'id','kind','authoritative','label'})
-                    return acq.register_source(db, data.get('id'), data.get('kind'), data.get('authoritative'), data.get('label'))
-                if op == '/shops/offer':
-                    self.fields(data, {'source_id','shop_id','item_class','unit_price','stock','expected_version'})
-                    return acq.put_offer(db, data.get('source_id'), data.get('shop_id'), data.get('item_class'), data.get('unit_price'), data.get('stock'), data.get('expected_version'))
-                if op == '/shops/quote':
-                    self.fields(data, {'shop_id','item_class'})
-                    shop, item = text(data,'shop_id'), text(data,'item_class')
-                    result = acq.quote(db, shop, item)
-                    row = db.execute('SELECT source_id FROM acq_offer WHERE shop_id=? AND item_class=?', (shop,item)).fetchone()
-                    if row and self.stale_catalog_source(row[0]):result['status']='catalog_changed'
-                    return result
-                if op == '/shops/purchase':
-                    self.need(db, 'locations', text(data,'location_id'))
-                    receipt=acq.purchase(db, acq.ServerProfileWallet(), principal, data, key)
-                    # Claude 2026-10-14: an offer made from another (or no longer verified) catalog is refused;
-                    # its ship/item decision below would use a catalog it was not made from. mutate() rolls back.
-                    source=receipt['offer']['source_id']
-                    if self.stale_catalog_source(source):
-                        raise Problem(409,'Каталог игры изменился или недоступен. Подтвердите локальное предложение по текущему каталогу.')
-                    candidates=[o for o in self.game_catalog.lookup.values() if o and o['item_class']==data.get('item_class') and o['kind']=='ship']
-                    if candidates:
-                        for _ in range(data['quantity']):
-                            if db.execute('SELECT COUNT(*) FROM ships').fetchone()[0]>=256:
-                                raise Problem(409,'Флот достиг лимита 256 кораблей. Покупка отменена.')
-                            ship_id=uuid.uuid4().hex
-                            db.execute("INSERT INTO ships VALUES(?,?,?,'stored',?,NULL,1)",(ship_id,data['item_class'],data['item_class'],data['location_id']))
-                        receipt['owned_fleet_added']=data['quantity']
-                        db.execute('UPDATE acq_purchase SET receipt=? WHERE idem_key=?',(json.dumps(receipt),key))
-                    return receipt
-            except acq.AcquisitionError as error:
-                raise Problem(error.http_status, str(error)) from error
-            raise Problem(404, 'Unknown shop operation.')
+    def apply(self, db, op, data):
         if op == '/bridge/recover':
             if sys.platform != 'win32':
                 raise Problem(409, 'Восстановление требует Windows-сервера на компьютере с игрой.')
@@ -309,27 +216,11 @@ class Store:
         if op == '/ships':
             loc = text(data, 'location_id')
             self.need(db, 'locations', loc)
-            if db.execute('SELECT COUNT(*) FROM ships').fetchone()[0] >= 256:  # same limit as purchase and bridge
-                raise Problem(409, 'Флот достиг лимита 256 кораблей.')
             identifier = str(uuid.uuid4())
             db.execute('INSERT INTO ships(id,class_name,name,state,location_id) VALUES(?,?,?,\'stored\',?)',
                        (identifier, text(data, 'class_name', 200), text(data, 'name'), loc))
             return self.need(db, 'ships', identifier)
         parts = op.strip('/').split('/')
-        if len(parts) == 3 and parts[0] == 'ships' and parts[2] == 'delete':
-            ship = self.need(db, 'ships', parts[1])
-            version = integer(data, 'expected_version', 1, 2**53-1)
-            if version != ship['version']:
-                raise Problem(409, 'Запись корабля изменилась. Обновите страницу и повторите.')
-            if data.get('confirm_delete') is not True:
-                raise Problem(400, 'Подтвердите удаление записи корабля.')
-            if ship['state'] != 'stored' or db.execute("SELECT 1 FROM bridge_ops WHERE ship_id=? AND status='reserved'", (ship['id'],)).fetchone():
-                raise Problem(409, 'Удаление доступно только для корабля на хранении без незавершённого создания. После выхода используйте Recover-Bridge.cmd.')
-            history = [dict(r) for r in db.execute('SELECT * FROM bridge_ops WHERE ship_id=?', (ship['id'],))]
-            db.execute('DELETE FROM bridge_ops WHERE ship_id=?', (ship['id'],))
-            db.execute('DELETE FROM ships WHERE id=?', (ship['id'],))
-            # mutate writes this archive into events in the same transaction.
-            return {'deleted': ship, 'bridge_history': history}
         if len(parts) == 3 and parts[0] == 'ships' and parts[2] == 'transition':
             ship = self.need(db, 'ships', parts[1])
             if ship['state'] == 'deployed' and db.execute("SELECT 1 FROM bridge_ops WHERE ship_id=? AND status='confirmed'", (ship['id'],)).fetchone():
@@ -373,13 +264,11 @@ class Store:
 
 
 class Server(ThreadingHTTPServer):
-    daemon_threads = False  # server_close waits for active requests before process exit
+    daemon_threads = True
     allow_reuse_address = False
 
-    def __init__(self, address, store, token, page, catalog=None):
+    def __init__(self, address, store, token, page):
         self.store, self.token, self.page = store, token, page
-        self.catalog = catalog or Catalog(Path(__file__).resolve().parent.parent / 'data',
-                                          settle=CATALOG_SETTLE, grace=CATALOG_GRACE)
         super().__init__(address, Handler)
 
 
@@ -403,9 +292,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Referrer-Policy', 'no-referrer')
-        csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-        if self.path == "/testing" and kind.startswith("text/html"):csp += "; img-src 'self' data:"
-        self.send_header("Content-Security-Policy", csp)
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -424,26 +311,6 @@ class Handler(BaseHTTPRequestHandler):
             if not secrets.compare_digest(supplied.encode(), ('Bearer ' + self.server.token).encode()):
                 raise Problem(401, 'Нужен токен локального API.')
 
-    def send_catalog(self):
-        """GET /api/v1/catalog with ETag = catalog version; If-None-Match -> 304 without a body.
-        File problems arrive as status.state in a 200 body; only an unexpected error is a 503."""
-        try:
-            snapshot = self.server.catalog.snapshot()
-        except Exception:
-            logging.exception('Catalog read failed')
-            return self.send(503, {'error': 'Каталог временно недоступен. Повторите позже.'})
-        tag = '"' + snapshot.get('version', '') + '"'
-        extra = {'ETag': tag, 'X-Catalog-Status': snapshot.get('status', {}).get('state', 'ok')}
-        wanted = [t.strip() for t in self.headers.get('If-None-Match', '').split(',')]
-        if snapshot.get('version') and (tag in wanted or 'W/' + tag in wanted):
-            self.send_response(304)
-            self.send_header('Cache-Control', 'no-store')
-            for k, v in extra.items():
-                self.send_header(k, v)
-            self.end_headers()
-            return None
-        return self.send(200, snapshot, extra=extra)
-
     def do_GET(self):
         self.handle_request(False)
 
@@ -452,34 +319,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_request(self, write):
         try:
-            public = not write and self.path in ('/', '/health', '/tools', '/testing')
+            public = not write and self.path in ('/', '/health')
             self.guard(not public)
             if not write:
                 if self.path == '/':
                     page = self.server.page.replace('__LOCAL_TOKEN__', self.server.token)
                     return self.send(200, page.encode(), 'text/html; charset=utf-8')
-                if self.path == '/tools':
-                    page=(Path(__file__).resolve().parent/'tools.html').read_text(encoding='utf-8').replace('__LOCAL_TOKEN__',self.server.token)
-                    return self.send(200,page.encode(),'text/html; charset=utf-8')
-                if self.path == '/testing':
-                    page=(Path(__file__).resolve().parent/'testing.html').read_bytes()
-                    return self.send(200,page,'text/html; charset=utf-8')
-                if self.path == '/api/v1/game-catalog':
-                    return self.send(200,self.server.store.game_catalog.snapshot())
-                if self.path == '/api/v1/tools':
-                    with closing(self.server.store.connect()) as db:
-                        result=operations.snapshot(db)
-                    observer=getattr(self.server,'observer',None)
-                    result['logs']=observer.snapshot() if observer else {'events':[],'sources':[],'message':'Монитор журналов не подключён.'}
-                    return self.send(200,result)
                 if self.path == '/health':
                     with closing(self.server.store.connect()) as db:
                         db.execute('SELECT 1 FROM profile').fetchone()
                     return self.send(200, {'status': 'ok', 'version': VERSION, 'api_version': 1, 'game_connected': False})
                 if self.path == '/api/v1/state':
                     return self.send(200, self.server.store.snapshot())
-                if self.path == '/api/v1/catalog':
-                    return self.send_catalog()
                 if self.path == '/api/v1/bridge/fleet':
                     state = self.server.store.snapshot()
                     reserved = {r['ship_id'] for r in state['bridge_operations'] if r['status'] == 'reserved'}
@@ -491,8 +342,6 @@ class Handler(BaseHTTPRequestHandler):
                                   'reserved' if ship['id'] in reserved else ship['state']]
                         rows.append('\t'.join(x.encode('utf-8').hex() for x in fields) + '\t' + str(ship['version']))
                     return self.send(200, ('\n'.join(rows)+'\n').encode(), 'text/plain; charset=utf-8')
-                if self.path == '/api/v1/shops':
-                    return self.send(200, self.server.store.shops())
                 if self.path == '/api/v1/backup':
                     return self.send(200, self.server.store.backup(), 'application/octet-stream',
                                      {'Content-Disposition': 'attachment; filename="offline-backup.sqlite3"'})
@@ -515,21 +364,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('Incomplete body')
                 def reject_constant(value):
                     raise ValueError('Non-finite JSON numbers are not allowed')
-                def finite_float(value):
-                    number = float(value)
-                    if not math.isfinite(number):
-                        raise ValueError('Non-finite JSON number')
-                    return number
-                data = json.loads(raw, parse_constant=reject_constant, parse_float=finite_float)
-            except (ValueError, UnicodeError, RecursionError):
+                data = json.loads(raw, parse_constant=reject_constant)
+            except (ValueError, UnicodeError):
                 raise Problem(400, 'Некорректный JSON.')
-            if self.path == '/api/v1/control/shutdown':
-                if data != {'confirm': True}:
-                    raise Problem(400, 'Для остановки требуется подтверждение.')
-                self.send(200, {'status': 'stopping'})
-                import threading
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
-                return
             result = self.server.store.mutate(self.path[len('/api/v1'):], data, self.headers.get('Idempotency-Key'))
             self.send(200, result)
         except Problem as exc:
@@ -554,8 +391,6 @@ def main():
     parser.add_argument('--data-dir', type=Path, default=root / 'server-state')
     parser.add_argument('--pair-mod', type=Path, help='Pair with an explicitly supplied mod launcher folder')
     parser.add_argument('--open', action='store_true', help='Open control page in your browser')
-    parser.add_argument('--game-log', type=Path, default=Path(r'D:\StarCitizen\LIVE\Game.log'))
-    parser.add_argument('--mod-log', type=Path, default=root.parent/'data'/'mod.log')
     parser.add_argument('--link-mod', action='store_true', help='Choose your mod launcher folder and pair it with this server')
     parser.add_argument('--recover-bridge', action='store_true', help='Recover bridge ships after closing the game')
     args = parser.parse_args()
@@ -616,8 +451,6 @@ def main():
     server = Server(('127.0.0.1', args.port), None, token, page)
     try:
         server.store = Store(args.data_dir / 'offline.sqlite3')
-        server.observer=LogObserver([args.game_log,args.mod_log],args.data_dir/'log-observer.json')
-        server.observer.start()
         url = f'http://127.0.0.1:{args.port}'
         print(f'SC Local Server {VERSION}\nСтраница управления: {url}\nСохранённые данные: {args.data_dir.resolve()}\nСвязь с игрой проверяется в меню мода\nОставьте окно открытым. Ctrl+C останавливает сервер.', flush=True)
         if args.open:
@@ -626,7 +459,6 @@ def main():
     except KeyboardInterrupt:
         print('\nСервер остановлен. Данные сохранены.')
     finally:
-        if getattr(server,'observer',None):server.observer.close()
         server.server_close()
 
 

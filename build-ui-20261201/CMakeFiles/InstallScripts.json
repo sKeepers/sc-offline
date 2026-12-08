@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/cmake_install.cmake",
+		"C:/!Projects/StarCitizenLocalServer_Cloud/sc-offline-ru/build-ui-20261201/external/sco-core/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

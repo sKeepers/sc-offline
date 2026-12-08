@@ -1,13 +1,7 @@
 #include "hooks.h"
-#ifndef SCO_ASOP_HOST_COMPOSITION
 #include "fleet.h"
-#endif
-#include "patches.h"
 #include "teleport.h"
 #include "sco/hook.h"
-#include "sco/signatures.h"
-#include "sco/game/asop.h"
-#include "sco/game/offline.h"
 #include <initializer_list>
 #include <nmmintrin.h>
 #include <share.h>
@@ -157,14 +151,16 @@ static uint64_t __fastcall Hook_ValidateProjection(uintptr_t self, uintptr_t sta
     return r;
 }
 
-#ifndef SCO_ASOP_HOST_COMPOSITION
 using InstanceGroupQueryFn = void(__fastcall*)(uintptr_t, uintptr_t, uintptr_t*);
 static InstanceGroupQueryFn g_origInstanceGroupQuery = nullptr;
 static uintptr_t*           g_servicesManager = nullptr;
 
-// elevator.instance_group_query checks the services manager load (+0x5B) and its hub call (+0x99).
-static bool PrepareInstanceGroupQuery(uint8_t*) {
-    g_servicesManager = reinterpret_cast<uintptr_t*>(sco::Sig("elevator.services_manager"));
+static bool PrepareInstanceGroupQuery(uint8_t* target) {
+    static const uint8_t loadMgr[] = { 0x48, 0x8B, 0x0D };
+    static const uint8_t callHub[] = { 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x18 };
+    if (memcmp(target + 0x5B, loadMgr, sizeof(loadMgr)) != 0 || memcmp(target + 0x99, callHub, sizeof(callHub)) != 0)
+        return false;
+    g_servicesManager = reinterpret_cast<uintptr_t*>(target + 0x5B + 7 + Rel32(target + 0x5E));
     return true;
 }
 
@@ -172,7 +168,7 @@ static void __fastcall Hook_InstanceGroupQuery(uintptr_t self, uintptr_t key, ui
     uintptr_t hub = 0;
     __try {
         const uintptr_t mgr = *g_servicesManager;
-        if (mgr) hub = reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(Rd<uintptr_t>(Rd<uintptr_t>(mgr) + sco::game::offline::kServicesHubSlot))(mgr);
+        if (mgr) hub = reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(Rd<uintptr_t>(Rd<uintptr_t>(mgr) + 0x18))(mgr);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         hub = 0;
     }
@@ -189,26 +185,12 @@ static EntitlementsResultFn g_origEntitlementsResult = nullptr;
 static RetrieveVehicleFn    g_origRetrieveVehicle = nullptr;
 static void __fastcall Hook_EntitlementsResult(uintptr_t self, uintptr_t result);
 static void __fastcall Hook_RetrieveVehicle(uintptr_t asop, uintptr_t slot);
+static bool PrepareEntitlementsResult(uint8_t* target);
 static bool PrepareRetrieveVehicle(uint8_t* target);
 
-#else
-using StrCtorFn = void*(__fastcall*)(void*, const char*);
-using StrDtorFn = void(__fastcall*)(void*);
-static StrCtorFn g_strCtor = nullptr;
-static StrDtorFn g_strDtor = nullptr;
-bool MakeCryString(void* out, const char* text) {
-    if (!g_strCtor) return false;
-    g_strCtor(out, text); return true;
-}
-void FreeCryString(void* value) { if (g_strDtor) g_strDtor(value); }
-#endif
-
-// Each target is a sco-core signature row (sco/game/offline.h; the retrieve hook's is the ASOP row
-// asop.fleet_retrieve); a hook is installed only when its capability is ready.
 struct HookSpec {
     const char*   name;
-    const char*   row;
-    const char*   cap;
+    const char*   pattern;
     size_t      stolen;
     void*       detour;
     void**      original;
@@ -216,37 +198,34 @@ struct HookSpec {
 };
 
 static const HookSpec kHooks[] = {
-    { "inventory filter validator", "inventory.validate_filter", "inventory.filter_validator",
+    { "Проверка фильтров инвентаря",
+      "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 20 49 89 50 28 49 8B F8 41 8B 41 1C 48 8B DA",
       5, reinterpret_cast<void*>(&Hook_ValidateFilter), reinterpret_cast<void**>(&g_origValidateFilter), nullptr },
-    { "inventory projection validator", "inventory.validate_projection", "inventory.projection_validator",
+    { "Проверка проекций инвентаря",
+      "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8D 05 ?? ?? ?? ?? 49 8B F0",
       5, reinterpret_cast<void*>(&Hook_ValidateProjection), reinterpret_cast<void**>(&g_origValidateProjection), nullptr },
-#ifndef SCO_ASOP_HOST_COMPOSITION
-    { "hangar elevator crash guard", "elevator.instance_group_query", "elevator.crash_guard",
+    { "Защита от сбоя лифта ангара",
+      "48 89 5C 24 08 48 89 74 24 18 48 89 7C 24 20 55 48 8D AC 24 70 FE FF FF 48 81 EC 90 02 00 00 49 8B 00 49 8B F8",
       5, reinterpret_cast<void*>(&Hook_InstanceGroupQuery), reinterpret_cast<void**>(&g_origInstanceGroupQuery),
       &PrepareInstanceGroupQuery },
-    { "fleet manager ship list (offline)", "fleet.entitlements_result", "fleet.ship_list",
+    { "Локальный список кораблей",
+      "40 55 56 41 56 48 8D AC 24 00 FF FF FF 48 81 EC 00 02 00 00 4C 8B F1 48 8B F2 48 83 C1 08 E8",
       5, reinterpret_cast<void*>(&Hook_EntitlementsResult), reinterpret_cast<void**>(&g_origEntitlementsResult),
-      nullptr },
-    { "fleet manager retrieve -> spaceport ATC", "asop.fleet_retrieve", "fleet.retrieve_atc",
+      &PrepareEntitlementsResult },
+    { "Выдача корабля через диспетчерскую космопорта",
+      "48 89 54 24 10 55 53 41 55 41 57 48 8D AC 24 A8 FE FF FF 48 81 EC 68 02 00 00 4C 8B FA 4C 8B E9 48 8B 51 08 48 8D 8D 80 01 00 00 E8",
       5, reinterpret_cast<void*>(&Hook_RetrieveVehicle), reinterpret_cast<void**>(&g_origRetrieveVehicle),
       &PrepareRetrieveVehicle },
-#endif
 };
 static PatchStatus g_hookStatus[sizeof(kHooks) / sizeof(kHooks[0])];
 
-void InstallHooks() {
-#ifdef SCO_ASOP_HOST_COMPOSITION
-    // Retained legacy contracts/missions use string constructors, NOT fleet hooks.
-    g_strCtor = reinterpret_cast<StrCtorFn>(sco::Sig("fleet.string_ctor"));
-    g_strDtor = reinterpret_cast<StrDtorFn>(sco::Sig("fleet.string_dtor"));
-#endif
+void InstallHooks(const Section& text) {
     for (size_t i = 0; i < sizeof(kHooks) / sizeof(kHooks[0]); ++i) {
         const HookSpec& h = kHooks[i];
         PatchStatus& st = g_hookStatus[i];
         st.expected = 1;
-        if (!OfflineCapReady(h.cap)) { st.result = PatchResult::NotFound; continue; }
-        uint8_t* target = sco::Sig(h.row);
-        st.sites = 1;
+        uint8_t* target = FindUniquePattern(text, h.pattern, st.sites);
+        if (!target) { st.result = st.sites ? PatchResult::WrongMatchCount : PatchResult::NotFound; continue; }
         if (h.prepare && !h.prepare(target)) { st.result = PatchResult::NotFound; continue; }
         if (!Detour(target, h.stolen, h.detour, h.original, st.err)) { st.result = PatchResult::ProtectFailed; continue; }
         st.result = PatchResult::Applied;
@@ -257,7 +236,7 @@ void InstallHooks() {
 
 void LogHooks() {
     for (size_t i = 0; i < sizeof(kHooks) / sizeof(kHooks[0]); ++i)
-        LogOfflinePatch(kHooks[i].name, g_hookStatus[i], kHooks[i].cap);
+        LogPatch(kHooks[i].name, g_hookStatus[i]);
 }
 
 bool HookFunction(uint8_t* target, size_t stolen, void* detour, void** original) {
@@ -272,7 +251,6 @@ uint8_t* NearData(size_t n) {
     return g_text.base ? sco::hook::AllocateNear(g_text.base, n) : nullptr;
 }
 
-#ifndef SCO_ASOP_HOST_COMPOSITION
 constexpr size_t   kEntitlementSize = 0x150;
 // The fleet ships' entitlement URN: urn:sc:platform:entitlement:uuid:<id>. CSCURN bytes +0x00
 // namespace (6 platform; 0x11 = none), +0x01 type (0x16 entitlement; 0x1E = none), +0x08 kind
@@ -284,7 +262,7 @@ constexpr uint8_t  kUrnKindUuid = 3;
 constexpr uint8_t  kUrnIdGuid = 2;
 constexpr uint64_t kShipUrnMarker = 0x53434F4600000000ull;
 constexpr size_t   kSlotUrn = 0x1698;
-constexpr size_t   kAsopAtcId = sco::game::asop::kKioskAtc;   // 0x9F8, pinned by asop.fleet_retrieve +0xC7
+constexpr size_t   kAsopAtcId = 0x9F8;
 
 struct FleetShip { char name[64]; uint64_t guid[2]; };
 // Same bound as the spawn menu (spawner.cpp kMaxMenuShips): ships.txt holds 1102 entries, and the
@@ -296,29 +274,6 @@ static int        g_shipCount = 0;
 static uint8_t*   g_fakeEntitlements = nullptr;
 static SRWLOCK    g_shipsLock = SRWLOCK_INIT;
 static bool       g_shipsBuilt = false;
-
-// History slots never move or get reused. Fleet records retain these IDs, not row positions.
-constexpr int kMaxFleetHistory = 8192;
-static FleetShip g_shipHistory[kMaxFleetHistory];
-static int g_shipHistoryCount = 0;
-static bool g_shipIssued[kMaxFleetHistory] = {};
-
-static int RememberFleetShip(const FleetShip& ship) {
-    for (int id = 0; id < g_shipHistoryCount; ++id)
-        if (_stricmp(g_shipHistory[id].name, ship.name) == 0) return id;
-    if (g_shipHistoryCount == kMaxFleetHistory) return -1;
-    const int id = g_shipHistoryCount++;
-    g_shipHistory[id] = ship;
-    return id;
-}
-
-// Called with g_shipsLock held. Historical names remain valid even when not issued.
-static int IssuedFleetShip(uint64_t q) {
-    if ((q & 0xFFFFFFFF00000000ull) != kShipUrnMarker) return -1;
-    const uint32_t id = static_cast<uint32_t>(q);
-    return id < static_cast<uint32_t>(g_shipHistoryCount) && g_shipIssued[id]
-        ? static_cast<int>(id) : -1;
-}
 
 using StrCtorFn          = void*(__fastcall*)(void* out, const char* s);
 using StrDtorFn          = void(__fastcall*)(void* s);
@@ -340,14 +295,25 @@ void FreeCryString(void* s) {
 static GetATCCompFn       g_getATCComp = nullptr;
 static RequestTakingOffFn g_requestTakingOff = nullptr;
 
-// fleet.retrieve_atc: asop.fleet_retrieve checks the kiosk ATC id load (+0xC7) and the
-// GetATCComponent call (+0xDD, atc.get_component); fleet.takeoff_command the g_ATC_requestTakeOff
-// command whose calls give the CryString ctor / dtor and RequestTakingOff.
-static bool PrepareRetrieveVehicle(uint8_t*) {
-    g_getATCComp       = reinterpret_cast<GetATCCompFn>(sco::Sig("atc.get_component"));
-    g_strCtor          = reinterpret_cast<StrCtorFn>(sco::Sig("fleet.string_ctor"));
-    g_strDtor          = reinterpret_cast<StrDtorFn>(sco::Sig("fleet.string_dtor"));
-    g_requestTakingOff = reinterpret_cast<RequestTakingOffFn>(sco::Sig("fleet.request_taking_off"));
+static bool PrepareEntitlementsResult(uint8_t* target) {
+    const uint8_t* msg = FindCString(g_rdata, "QueryEntitlements failed with error: $$");
+    return msg && BytesMatch(target + 0x55, "4C 8D 0D") && target + 0x55 + 7 + Rel32(target + 0x58) == msg;
+}
+
+static bool PrepareRetrieveVehicle(uint8_t* target) {
+    if (!BytesMatch(target + 0xC7, "49 8B 95 F8 09 00 00") || !BytesMatch(target + 0xDD, "E8")) return false;
+    const uint8_t* usage = FindCString(g_rdata,
+        "Invalid arguments. Usage: g_ATC_requestTakeOff <atc_name (autocompletable)> [<ship_archetype>] [<pad_name_filter>]");
+    const uint8_t* lea = usage ? FindRipLea(g_text, 0x48, 0x8D, 0x15, usage) : nullptr;
+    if (!lea) return false;
+    const uint8_t* cmd = lea - 0x1CD;
+    if (!BytesMatch(cmd, "40 55 53 48 8B EC 48 83 EC 78") || !BytesMatch(cmd + 0x72, "E8")
+        || !BytesMatch(cmd + 0xA9, "E8") || !BytesMatch(cmd + 0x190, "E8"))
+        return false;
+    g_getATCComp       = reinterpret_cast<GetATCCompFn>(target + 0xDD + 5 + Rel32(target + 0xDE));
+    g_strCtor          = reinterpret_cast<StrCtorFn>(cmd + 0x72 + 5 + Rel32(cmd + 0x73));
+    g_strDtor          = reinterpret_cast<StrDtorFn>(cmd + 0xA9 + 5 + Rel32(cmd + 0xAA));
+    g_requestTakingOff = reinterpret_cast<RequestTakingOffFn>(cmd + 0x190 + 5 + Rel32(cmd + 0x191));
     return true;
 }
 
@@ -401,18 +367,10 @@ static int BuildFleetShips() {
     FindClassGuids(registry, classes);
 
     int kept = 0;
-    int ids[kMaxFleetShips];
-    memset(g_shipIssued, 0, sizeof(g_shipIssued));
     for (int i = 0; i < g_shipCount; ++i) {
         uint64_t guid[2] = { ships[i].guid[0], ships[i].guid[1] };
-        if (!(guid[0] | guid[1]) || VCall<uintptr_t>(registry, 0x18, guid) != classes[i]) {
-            Log("[fleet] no class GUID for '%s' (skipped)", ships[i].name);
-            continue;
-        }
-        const int id = RememberFleetShip(ships[i]);
-        if (id < 0) { Log("[fleet] session ship history full; '%s' skipped", ships[i].name); continue; }
-        ids[kept] = id;
-        ships[kept++] = ships[i];
+        if ((guid[0] | guid[1]) && VCall<uintptr_t>(registry, 0x18, guid) == classes[i]) ships[kept++] = ships[i];
+        else Log("[fleet] no class GUID for '%s' (skipped)", ships[i].name);
     }
     g_shipCount = kept;
 
@@ -421,8 +379,7 @@ static int BuildFleetShips() {
         uint8_t* e = g_fakeEntitlements + i * kEntitlementSize;
         *reinterpret_cast<uint16_t*>(e + 0x00) = kUrnType;
         e[0x08] = kUrnKindUuid;
-        *reinterpret_cast<uint64_t*>(e + 0x10) = kShipUrnMarker | static_cast<uint32_t>(ids[i]);
-        g_shipIssued[ids[i]] = true;
+        *reinterpret_cast<uint64_t*>(e + 0x10) = kShipUrnMarker | static_cast<uint32_t>(i);
         e[0x20] = kUrnIdGuid;
         e[0x50] = 3;
         *reinterpret_cast<uint32_t*>(e + 0x54) = 1;
@@ -470,39 +427,29 @@ static int SlotShipIndex(uintptr_t slot) {
         const uintptr_t urn = slot + kSlotUrn;
         if (Rd<uint16_t>(urn) != kUrnType || Rd<uint8_t>(urn + 0x20) != kUrnIdGuid) return -1;
         const uint64_t id = Rd<uint64_t>(urn + 0x10);
-        AcquireSRWLockShared(&g_shipsLock);
-        const int ship = IssuedFleetShip(id);
-        ReleaseSRWLockShared(&g_shipsLock);
-        return ship;
+        const int i = static_cast<int>(static_cast<uint32_t>(id));
+        return (id & 0xFFFFFFFF00000000ull) == kShipUrnMarker && i < g_shipCount ? i : -1;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return -1;
     }
 }
 
 int FleetShipIndexOfUrnId(const uint64_t id[2]) {
-    if (!id) return -1;
-    uint64_t snapshot[2];
-    // Engine memory may fault; finish all input reads before taking the ships lock.
-    __try {
-        snapshot[0] = Rd<uint64_t>(reinterpret_cast<uintptr_t>(id));
-        snapshot[1] = Rd<uint64_t>(reinterpret_cast<uintptr_t>(id) + sizeof(uint64_t));
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return -1;
-    }
-    int ship = -1;
     AcquireSRWLockShared(&g_shipsLock);
-    for (int i = 0; ship < 0 && i < 2; ++i)
-        for (const uint64_t q : { snapshot[i], _byteswap_uint64(snapshot[i]) })
-            if ((ship = IssuedFleetShip(q)) >= 0) break;
+    const int count = g_shipsBuilt ? g_shipCount : 0;
     ReleaseSRWLockShared(&g_shipsLock);
-    return ship;
+    for (int i = 0; i < 2; ++i)
+        for (const uint64_t q : { id[i], _byteswap_uint64(id[i]) })
+            if ((q & 0xFFFFFFFF00000000ull) == kShipUrnMarker && static_cast<uint32_t>(q) < static_cast<uint32_t>(count))
+                return static_cast<int>(static_cast<uint32_t>(q));
+    return -1;
 }
 
-const char* FleetShipClass(int shipId) {
+const char* FleetShipClass(int index) {
     AcquireSRWLockShared(&g_shipsLock);
-    const char* name = shipId >= 0 && shipId < g_shipHistoryCount ? g_shipHistory[shipId].name : nullptr;
+    const int count = g_shipsBuilt ? g_shipCount : 0;
     ReleaseSRWLockShared(&g_shipsLock);
-    return name;
+    return index >= 0 && index < count ? g_ships[index].name : nullptr;
 }
 
 const char* RequestShipFromAtc(uint64_t atcEntity, uint64_t player, const char* shipClass) {
@@ -512,7 +459,7 @@ const char* RequestShipFromAtc(uint64_t atcEntity, uint64_t player, const char* 
         g_getATCComp(handle, atcEntity);
         const uintptr_t atc = handle[0] & kPtrMask;
         if (!atc) return "this terminal has no spaceport ATC";
-        if (!player) return "player not spawned";
+        if (!player) return "персонаж ещё не появился";
         alignas(16) uint8_t location[32] = {};
         void* archetype = nullptr;
         void* padFilter = nullptr;
@@ -531,14 +478,12 @@ const char* RequestShipFromAtc(uint64_t atcEntity, uint64_t player, const char* 
 
 static void __fastcall Hook_RetrieveVehicle(uintptr_t asop, uintptr_t slot) {
     const int i = SlotShipIndex(slot);
-    const char* cls = i >= 0 ? FleetShipClass(i) : nullptr;
     // With the ASOP Retrieve (fleet.cpp) on, the game's own retrieve runs: it reaches the ATC with
     // the stored ship, where asking the ATC directly for a class would lock the station's terminals.
-    if (!cls || Fleet_RetrieveActive()) { g_origRetrieveVehicle(asop, slot); return; }
+    if (i < 0 || Fleet_RetrieveActive()) { g_origRetrieveVehicle(asop, slot); return; }
     uint64_t atc = 0;
     __try { atc = Rd<uint64_t>(asop + kAsopAtcId); } __except (EXCEPTION_EXECUTE_HANDLER) {}
-    if (const char* err = RequestShipFromAtc(atc, LocalPlayerId(), cls))
-        Log("[fleet] retrieve %s failed: %s", cls, err);
-    else Log("[fleet] retrieve %s: asked the spaceport ATC for a hangar/pad", cls);
+    if (const char* err = RequestShipFromAtc(atc, LocalPlayerId(), g_ships[i].name))
+        Log("[fleet] retrieve %s failed: %s", g_ships[i].name, err);
+    else Log("[fleet] retrieve %s: asked the spaceport ATC for a hangar/pad", g_ships[i].name);
 }
-#endif
