@@ -1,6 +1,10 @@
 # Architecture: sc-offline on sco-core
 
-sc-offline is two things on top of [sco-core](https://github.com/scubamount/sco-core): the **host** that loads sco-core's kernel into Star Citizen, and the **reference consumer** of what sco-core publishes. This page describes the code as it is on the `pure-consumer` line, pinned to sco-core `31cf53a` (the commit that adds `game.creative`, sco-core #74). How to build and what CI checks: [build.md](build.md). What nobody has run in game yet: [status.md](status.md).
+sc-offline is two things on top of [sco-core](https://github.com/scuba-sc/sco-core): the **host** that loads sco-core's kernel into Star Citizen, and the **reference consumer** of what sco-core publishes. The embedded host and standalone plugin defaults now use the published SDK 2.4.0 source `6106fa3639cbcc28f78a1ded8de2707de019f4d3` and checksum-pinned `sco-sdk-2.4.0.zip`: plugin ABI **1.1**, Star Citizen game pack **0.8.0**. Neither package checks nor a full Windows build certify gameplay. See [build.md](build.md) and [status.md](status.md).
+
+## Loadout/SQ42 development boundary
+
+`plugins/loadout` is the external G6/G7 consumer; see its [build and limitations](../plugins/loadout/README.md). The legacy host loadout registration, compilation and fallback tick are removed; inactive sources are retained in `legacy/loadout`. Four SQ42 settings use public real reads and unknown/refusal states, never the separate unapproved cvar-write service. Its G6/G7, content and widgets headers ship in the pinned published SDK 2.4.0 (`sdk-v2.4.0`); loadout is not yet staged by the release workflow. Optional Player/SQ42 panels use `sco.widgets`, not product ImGui globals. Complete weapon/clothing/head/default parity and production typed engine adapters remain pending. Step 4C quantum migration is not approved; private boost/keeper paths are unchanged. Historical feature/default prose below predates this development boundary.
 
 ## Who owns what
 
@@ -8,54 +12,71 @@ sc-offline is two things on top of [sco-core](https://github.com/scubamount/sco-
 | --- | --- | --- |
 | **sco-core kernel** | The plugin loader, `sco_api`, `sco.ui`, `sco.storage`, `sco.net`, `sco.ipc`, `sco.settings`, hot reload (`sco.reload`), the detour engine (`sco/hook.h`), the CryPak/DataCore pack loader | `external/sco-core` |
 | **sco-core game pack** | The game's signature rows (`sco/game/*.h`, each address found once, by one unique pattern) and the `game.*` services built on them: `teleport.spatial`, `spawn.entities`, `game.actors`, `game.vehicles`, `game.entities`, `game.world`, `game.creative` | `external/sco-core` |
-| **sc-offline** | The `dinput8.dll` proxy, the offline patches, the main-thread hook, the menu shell, the launcher, the ten built-in plugins, the data lists, and the optional `creative` plugin | `src/`, `launcher/`, `plugins/`, `data/` |
+| **sc-offline** | The `dinput8.dll` proxy, the offline patches, the main-thread hook, the menu shell, the launcher, the external feature modules, supporting data packs and remaining legacy engine helpers | `src/`, `launcher/`, `plugins/`, `data/` |
 
 Under `src/` nothing finds a game address by pattern: `tools/no-scans.sh` fails the build if anything there calls a raw scanner (`FindPattern`, `FindUniquePattern`, `FindCString`, `FindRipLea`, `FunctionStart`, `BytesMatch`, `memchr`). Every address comes from a sco-core row, so a game patch that moves code is fixed in one place, sco-core, which is checked against each game build.
 
 ## Startup
 
-On the main-thread hook's first tick, `dllmain.cpp` calls `sco::app::Start`. In order: capabilities (`SetFeatureCaps`, which turns each feature's capability on from its resolved rows), the `sco_api` table, the game services (`Platform::gameServices`; `mod.log` prints `[game] game services published: ...`), the built-in plugins in the order of `kBuiltins` in `src/builtins/builtins.h`, then the plugins in `data/plugins/` if `plugins = on`. That happens whether or not a feature resolved on this game build: a feature whose rows are missing loses its capability and its commands, and the rest still starts.
+The bootstrap prepares the game-pack host composition with live OS admission
+evidence before engine mutation. The game pack owns startup, signature resolution,
+required quit/DataCore hooks and plugin tick admission. `Platform::gameServices`
+enables the public services; the shell supplies no built-in feature inputs.
+External plugin folders load when `plugins = on`, subject to their manifests and
+capabilities. See [host composition](host-composition.md) for refusal boundaries.
 
 ## What each feature runs on
 
 | Feature | Runs on | Notes |
 | --- | --- | --- |
-| Save / go to a spot (F7, F8) | `teleport` built-in; capability `teleport` | `teleport.spatial` 1.0 is published by the game pack, not by this built-in |
-| Spawn a ship (Vehicles tab, `spawn.ship`) | `spawn` built-in over the spawner engine (`src/spawner.cpp`) | `spawn.entities` 1.2 is published by the game pack; ASOP registers a retrieved ship with the game pack's mover (`RegisterPlayerVehicle`) |
-| Crew commands (`crew.*`) | `game.vehicles` 1.0, `game.actors`, and `teleport.spatial` for the pose | Gated on `game.vehicles.seats`, `game.vehicles.seat`, `game.vehicles.flight_ready`, `game.actors.despawn`. The Crew **tab** still runs on the spawner's seat code |
-| NPCs | `game.actors` (`spawn_npc`, `despawn`) | Gated on `game.actors.spawn_npc` and `game.actors.despawn`; the game pack owns the NPCs and despawns them when the built-in unloads |
-| Build props | `game.entities`: `spawn`, `set_transform`, `despawn`, and `keep()` (1.1) for placed props | Prefabs (`.socpak`) and NPC props still use the spawner. Without `keep()` (a 1.0 game pack) props stay owned by the plugin |
-| Build: ground ray for placement, build camera | `game.world.raycast`, `game.world.camera` | The aim ray that moves the preview stays on the `build.*` rows: it must skip the preview prop and `raycast` 1.0 has no skip list |
-| Noclip, god mode, infinite ammo | The optional `creative` plugin on `game.creative` 1.0 | Not in `dinput8.dll`; see [below](#built-ins-and-optional-plugins) |
-| Natural mining | `mining` built-in on the `game.mining` row (`mining.cell`) and a `sco::hook` detour | Off unless `mining = on` |
-| Gear, outfits, quantum travel, contracts | Built-ins gated on `loadout`, `quantum`, `contracts`; sco-core rows, no scans | Their engines are still sc-offline's own (`src/loadout.cpp`, `quantum.cpp`, `contracts.cpp`); no `game.*` service covers them yet |
-| Multiplayer | `multiplayer` built-in on `sco.net`, `teleport.spatial`, `spawn.entities` | Gated on `sco.net` |
-| Gladius quantum drive | A data pack applied by sco-core's DataCore loader | `data/builtin/quantum/` |
-| Titanfall 2 and voxel bridges | `sco.ipc`, optional builds only | [bridges.md](bridges.md) |
+| Quick save/return and travel | External `teleport` and `quantum` on `game.relocation` | Requires positive offline admission, resolved rows and a live player; no private movement fallback |
+| Vehicles, Crew and NPCs | External `spawn`, `crew`, `npc` on public actor/vehicle/entity/spatial services and `sco.widgets` | Shared public picker catalogs; ownership and delayed operations remain consumer responsibilities |
+| Read-only inspector | External `inspector` on public actor/entity reads | Explicit unknowns when providers are unavailable; [SDK workflows](sdk-workflows.md) |
+| Build props | External `build` on public entity/spatial services | Interactive camera/aim controls still refuse unavailable providers |
+| Noclip, god mode, infinite ammo | External `creative` on `game.creative` | Ships disabled |
+| Discord presence | External `discord` refusal module | Ships disabled pending approved transport/privacy review |
+| Natural mining | External `mining` on `game.mining` | Requested setting off by default; native adapter unavailable until verified |
+| Contracts | External `contracts` consumer | Public contracts/provider source exist; production mutations remain gated on admitted-backend readiness |
+| Gear and SQ42 settings | Development `loadout` consumer | Not staged in releases; unsupported slots and writes remain refused |
+| Multiplayer | Separate [sc-mp](https://github.com/scuba-sc/sc-mp) consumer | Excluded from the standard release |
+| Quantum drive and pickers | Ordinary DataCore/content packs | `data/plugins/quantum_drive`, `data/plugins/picker_catalog` |
+| Titanfall 2 and voxel bridges | Independent external consumers of `sco.ipc` | Excluded from the standard release; [bridges.md](bridges.md) |
 
 ## Built-ins and optional plugins
 
-**Built-ins** are compiled into `dinput8.dll`: `teleport`, `spawn`, `crew`, `loadout`, `npc`, `quantum`, `build`, `contracts`, `mining` and `multiplayer` (plus `titanlink` and `voxel_bridge` in the optional bridge builds). Each is a `sco::plugins::Builtin` in `src/builtins/`, a table of the three plugin functions instead of DLL exports, and talks through `sco_api` like any plugin. They load first, with `plugins` on or off, they own their id and command prefix (a plugin folder with one of those ids is refused), and the host cannot reload them (`sco.reload` answers that a built-in cannot be reloaded).
+The shell registers no feature built-ins. G1 early DataCore refuses built-in
+inputs. Unbuilt legacy sources under `src/builtins/` and remaining shared engine
+helpers do not provide a registration, linked consumer or feature tick fallback.
 
 **Optional plugins** are folders under `data/plugins/<id>/` with a `plugin.ini`. They load only with `plugins = on` in `sc-offline.ini`. A plugin is off when its folder holds an entry named `disabled`; the launcher's Plugins page creates and deletes that marker, and a change applies at the next game start. The Plugins page also edits a plugin's `[settings]`. **Hot reload** (`sco.reload <plugin>`) works only inside the running game; the launcher has no channel into it.
 
-The repository ships two optional plugins, both plain SDK consumers built only from the SDK's headers. **`discord`** (`plugins/discord/`, CMake target `sc-offline-discord`) is the Discord status: the version from `api->host_version()`, where you are from `teleport.spatial`, your ship from `game.vehicles` and `game.entities`, its options through `sco.settings`; it ships **on**. **`creative`** (`plugins/creative/`, CMake target `sc-offline-creative`) is `requires = game.creative` and ships with its `disabled` marker, so it is **off** until you turn it on. Its commands are `creative.god`, `creative.noclip`, `creative.noclip_speed`, `creative.ammo`, `creative.ship_ammo` and `creative.status`; the Player and Vehicles tabs' checkboxes run them. Details: [features.md](features.md#the-creative-plugin).
+The release stages 11 external feature folders: creative, discord, crew, spawn,
+build, mining, teleport, quantum, inspector, npc and contracts. Creative and
+Discord keep their disabled markers; the other nine ship enabled. Modules build
+independently from the checksum-verified published SDK, with no host-private
+include path. Loadout remains a development consumer. These assembly defaults do
+not prove that required production services are available or features work in
+game; see [status](status.md) and [candidate limits](sdk-candidate.md).
 
 ## The CI gates
 
-All five run on every pull request and every push to `main` ([build.yml](../.github/workflows/build.yml)); `release` runs on `v*` tags only.
+The host gates and isolated SDK-plugin jobs run on every pull request and every push to `main` ([build.yml](../.github/workflows/build.yml)); `release` runs on `v*` tags only.
 
 | Job | Checks |
 | --- | --- |
 | `check` | `tools/check.sh` (clang parse against mingw-w64 headers, MSVC C2712 screen, baseline in `tools/check-baseline.txt`), the release-manifest tests, and that `src/third_party/imgui` matches the ImGui headers the SDK ships |
-| `build` | Release x64 with MSVC; the binaries checked with `dumpbin` and `mt`; uploads `dinput8-release`, `creative-plugin` and `test-plugins` |
-| `bridges` | The same build with both bridge options on, only so the bridges keep compiling |
+| `build` | Release x64 host with MSVC; binaries checked with `dumpbin` and `mt`. NPC and inspector are built in separate SDK jobs against the checksum-verified published archive and staged for the release, not linked or registered in the host |
+| Optional bridges | Independent configurations; excluded from the standard host and release |
 | `no-scans` | No raw game scan under `src/` |
 | `sdk-headers` | Every file under `src/builtins/` and `plugins/` includes only SDK headers, its own files, or a header named in `tools/sdk-headers-allow.txt` |
 
 ### What the `sdk-headers` allow-list means
 
-The gate makes `src/builtins/` and `plugins/` consumers of the SDK zip's public headers. `plugins/creative` passes with **no** allow-list entry. The built-ins do not: the list names every non-SDK header a built-in includes, one reason per line, and it is long because **the built-ins still call sc-offline's own engines** (`src/spawner.cpp`, `build.cpp`, `teleport.cpp`, `loadout.cpp`, `quantum.cpp`, `contracts.cpp`, `npc.cpp`, `cvars.cpp`, the menu shell, the multiplayer session), or use the kernel directly where the SDK has no form yet (`sco/hook.h` and the `game.mining` rows for mining, `sco/net/session.h` for multiplayer). So the gate does **not** mean the built-ins are pure SDK plugins. It means nobody can add a new dependency unnoticed: a new include of a non-SDK header fails CI, the fix is a `game.*` service in sco-core and not a new line in the list, and a line whose includes are gone fails too, so the list only shrinks. The `crew` and `npc` plugin files (`crew_plugin.cpp`, `npc_plugin.cpp`) include only SDK headers plus the built-in shell (`builtins.h`, `tabs.h`); their tab files (`crew_ui.cpp`, `npc_ui.cpp`) are still on the list.
+The gate makes `src/builtins/` and `plugins/` consumers of the SDK zip's public headers. `plugins/creative` passes with **no** allow-list entry. The built-ins do not: the list names every non-SDK header a built-in includes, one reason per line, and it is long because **the built-ins still call sc-offline's own engines** (`src/spawner.cpp`, `build.cpp`, `teleport.cpp`, `loadout.cpp`, `quantum.cpp`, `contracts.cpp`, `npc.cpp`, `cvars.cpp`, the menu shell, the multiplayer session), or use the kernel directly where the SDK has no form yet (`sco/hook.h` and the `game.mining` rows for mining, `sco/net/session.h` for multiplayer). So the gate does **not** mean the built-ins are pure SDK plugins. It means nobody can add a new dependency unnoticed: a new include of a non-SDK header fails CI, the fix is a `game.*` service in sco-core and not a new line in the list, and a line whose includes are gone fails too, so the list only shrinks. The crew plugin still uses the built-in shell and shared NPC archetype picker. NPC and inspector sources live under `plugins/{npc,inspector}/`, with no host-header exceptions. Neither has host linkage or production built-in registration; `src/workflow_adapters.cpp` is removed. The external modules compile neither product UI nor new ImGui inputs. Legacy `src/npc.cpp` remains unchanged for remaining host consumers. See [SDK workflows](sdk-workflows.md).
+
+## Migration boundary
+
+The [owner decisions](decisions.md) retain **13** baseline feature units and **2** separately counted optional bridges. The eventual shell has zero feature built-ins and explicit folder enable semantics, not hidden fallbacks. Steps 1B/1C externalize inspector and NPC; nine built-ins still load with `plugins = off`. Four external features plus those nine preserve the 13-feature denominator, not 13/13 migration completion. Creative stays off. Step 1D separately makes Discord folder metadata off and refuses presence pending privacy/transport approval. The published stable SDK 2.4.0 carries renderer-neutral widgets (`sco_widgets.h`) and the Star Citizen host-source kit; the full host builds from its exact source pin, and neither package checks nor synthetic fixtures establish game behavior. The launcher and EAC/online refusal policy are unchanged. Normal consumer reload is not provider reload or gameplay certification; native faults require restart, not safe reload/recovery.
 
 ## Historical notes
 

@@ -1,18 +1,39 @@
 # Features
 
-Everything runs through a single in-game menu, which **M** opens. It has nine tabs: **Player**, **Travel**, **Vehicles**, **Crew**, **NPCs**, **Build**, **Multiplayer**, **Squadron 42**, **Menu**. The Squadron 42 and Multiplayer tabs were written for this repository; the other seven come from upstream ChrisWareOffline 0.9.0-rc1. Which `game.*` service each feature runs on is in [architecture.md](architecture.md#what-each-feature-runs-on); what has not been run in game yet is in [status.md](status.md).
+> **Evidence note.** This page describes what each feature is meant to do. Apart from offline startup (see [Status](status.md)), none of it is verified in game on the current release: items inherited from ChrisWareOffline 0.9.0-rc1 were last tried upstream, and the external plugins are checked only on a development machine. "Works" below means "designed to" unless Status says otherwise.
+
+**Current G8 migration boundary:** [external Quantum/Travel](../plugins/quantum/README.md) retains travel IDs, bookmark storage and the Travel panel, adds explicit bounded quantum controls, and removes private boost/keeper activation. Core requires an admitted owned-state backend; its default production adapter is absent, so real boost/effects and NAV input parity are still unavailable. G2 relocation and G7 cvar writes remain refused. Historical feature descriptions below are not current gameplay acceptance.
+
+**M** opens the neutral menu shell. Available tabs depend on enabled modules and
+providers: the external **Vehicles**, **Crew** and **NPCs** panels are restored
+through public widgets, which ship in the pinned published SDK 2.4.0 (`sdk-v2.4.0`); Windows
+rendering and game acceptance are pending. [Public pickers](pickers.md) documents current catalog and
+ownership behavior; [status](status.md) reconciles implementation/release counts
+and unverified game acceptance. Other sections retain historical feature
+requests where their owning modules have not yet closed parity.
+
+The menu window can be resized from its edges and corners. Finishing a resize
+saves its outer width and height beside `mod.log`, normally `data/menu-window.ini`;
+the next game start restores them. Opening the menu again keeps that size. The
+window is fitted inside the monitor's work area, with a 400×300 minimum unless
+the work area itself is smaller. Long tab titles keep their width; use the tab
+bar's arrow buttons when they overflow. Missing or invalid saved dimensions fall
+back to 600×900 before fitting to the display. Delete `menu-window.ini` while the
+game is closed to reset the size. This file does not change `sc-offline.ini`, game
+settings, or plugin preferences. These paths have headless regression coverage;
+native Windows resizing, rendering and game acceptance remain unverified.
 
 Most of the lists below are plain text files in `data/`, and the counts are taken from those files. Remove lines from a file and its list gets shorter. See [data-files.md](data-files.md).
 
 ## Player
 
 - Noclip, god mode, infinite ammo: from the optional [creative plugin](#the-creative-plugin) (shipped off; turn it on in the launcher's Plugins page).
-- Gear menu: equip any of 1489 items, sorted into ten slots (`items.txt`).
+- Gear selection is now the external [loadout development module](../plugins/loadout/README.md): copied `items.txt` lists, typed G6 equip, explicit unsupported slots/refusals, no private/XML fallback. The pinned SDK lacks this route; equip and complete legacy-slot parity remain pending.
 - Wallet: your aUEC balance is loaded when you spawn and saved as it changes, in the contracts built-in's storage (`data/storage/contracts.db`) and in `data/wallet.txt`. The file holds just the number; edit it while the game is closed to change your balance: an edited `wallet.txt` always wins over the stored balance (see [Saves](data-files.md#saves)). Without the file, you start with the `aUEC amount` in `data/OfflineDB/default_1.xml` (100,000,000). Once `wallet.txt` exists, that amount is no longer used, so delete `wallet.txt` to go back to it.
 
 ## Travel
 
-- Teleport to planets, moons, stations, Lagrange points and jump points, grouped by star system (`locations.txt`).
+- Teleport to planets, moons, stations, Lagrange points and jump points, grouped by star system (`locations.txt`). In this release F7/F8 and `quantum.travel` run through `game.relocation` and have **not been run in game**.
 - **Scan** lists everything the game has loaded and writes it to `locations_found.txt`. Interiors and small zones are hidden unless you ask to see them.
 - Save named spots of your own (`data/storage/quantum.db`). **F7** saves one quick position and **F8** takes you back to it (`data/storage/teleport.db`). F7 and F8 run the built-in teleport plugin's commands; see [Plugins](#plugins). Spots saved in `bookmarks.txt` and `spawn.txt` by an older version are imported the first time you start this one ([Saves](data-files.md#saves)).
 - A teleport won't take you into another star system. Pyro and Nyx can only be reached with the default `boot_map = PU_All`.
@@ -20,14 +41,14 @@ Most of the lists below are plain text files in `data/`, and the counts are take
 
 ## Vehicles
 
-- Spawn any of 1102 vehicles (`ships.txt`). Typing in the search box selects the first match.
-- Pick where you board: the pilot seat, a seat by name, choose after spawning, or don't board. You can also remove the NPC sitting in that seat.
+- Filter/page copied ship catalogs from enabled `lists/ships.txt` packs, select a class or type one manually. Catalog presence is not class availability; current behavior is in [pickers.md](pickers.md).
+- Pick where you board: the pilot seat, a seat by name, choose after spawning, or don't board. The spawn module never evicts a foreign NPC; crew-owned seat removal belongs to the Crew panel.
 - **Power on** sends the game's Flight Ready event. Depending on the ship, some systems may still start switched off.
 - Infinite ship ammo refills the magazines of the ship you're aboard (the [creative plugin](#the-creative-plugin)).
 
 ## Ship terminals, hangars and ATC
 
-The station's ship terminals (ASOP) work offline, with `asop = on` in `sc-offline.ini` (the default):
+The station's ship terminals (ASOP) are designed to work offline, with `asop = on` in `sc-offline.ini` (the default). Not run in game on a current build:
 
 - **Open a terminal.** It lists the ships of `ships.txt` instead of staying on "Stand by".
 - **Deliver** stores a ship at the terminal's station. The ship is spawned 1000 m above you for about 3 s and then stored. The terminal shows "Awaiting Delivery" for a few seconds, then "Stored" with a Retrieve action.
@@ -45,19 +66,28 @@ Your retrieved ship is registered with the game pack's spawn.entities mover, so 
 
 ## Crew
 
-Lists every seat on your ship and who is in it. From here you can sit in a seat, make an NPC stand up, remove an NPC, or add one. NPCs you add will sit in a seat but won't fly the ship or operate turrets.
+Shows up to 128 copied seats with occupant/usability fields and explicit truncation status, in 32-row pages. Sit, Stand, Remove and Add use fresh public providers. Only the local player and crew-owned NPCs may be moved; only crew-owned NPCs may be removed. NPCs added here sit but do not fly the ship or operate turrets.
 
-The `crew.*` commands (below) work on sco-core's `game.vehicles` and `game.actors` services, not on this tab's seat code. They act on the ship you're aboard, or the one `crew.target` pinned. Some entries in a ship's seat list are not crew seats (turret items and remote-operated parts: the game's own seat picker skips them). `crew.fill` seats NPCs only in seats that are empty and usable, and says how many it skipped: `Seating 10 x <npc> (5 seats skipped: not interactable)`. `mod.log` has one `interactable yes|no` line per seat, written by the game pack, and `crew.sit` refuses a seat that isn't usable.
+The Crew panel and `crew.*` commands share SDK-only handlers/jobs on sco-core's `game.vehicles` and `game.actors` services, never the private spawner seat code. They act on the ship you're aboard, or the one `crew.target` pinned. Some entries in a ship's seat list are not crew seats (turret items and remote-operated parts: the game's own seat picker skips them). `crew.fill` seats NPCs only in seats that are empty and usable, and says how many it skipped: `Seating 10 x <npc> (5 seats skipped: not interactable)`. `mod.log` has one `interactable yes|no` line per seat, written by the game pack, and `crew.sit` refuses a seat that isn't usable.
 
 ## NPCs
 
-Spawn any of 2239 NPC archetypes in front of you, and remove them again (`npcs.txt`). The `npc` built-in spawns through sco-core's `game.actors` service (`spawn_npc` and `despawn`, `sc_actors.h`), so the game pack owns the NPCs: **Remove spawned NPCs** and `npc.clear` despawn them, and unloading or reloading the built-in despawns whatever it spawned. The tab's remove button also takes out the crew's NPCs. NPCs appear 3 m ahead at your feet's height with no ground check, so on a slope they can start a little above or inside the ground.
+`npc` ships enabled as `data/plugins/npc/{plugin.ini,npc.dll}` and requires `plugins = on`; disable its folder in the launcher for the next game start. No built-in fallback remains. Its public NPCs panel uses the same command handlers. Invoke these commands through the host command registry on the game thread:
+
+| Command | Does |
+| --- | --- |
+| `npc.spawn <archetype> <count>` | Requests 1 to 10 owned NPCs near a fresh player pose; logs returned session IDs as pending streaming. Choose a class suitable for the actual game build; `npcs.txt` is a catalog, not a promise every class is available |
+| `npc.observe` | Read-only pending/visible/removing/unknown counts and visible transforms in the log; unavailable observations do not alter ownership |
+| `npc.remove <id>` | Requests removal of one NPC still owned by this plugin; rejects crew/foreign IDs without mutation |
+| `npc.clear` | Requests removal of only this plugin's NPCs, never a crew-wide clear |
+
+Spawn/removal use `game.actors`, pose uses `teleport.spatial` and observation uses `game.entities`, reopening borrowed tables on each command. There is no ground ray. `SCO_OK` means removal started, not disappearance; `alive=0` does not prove removal or free a session ticket. Capacity is bounded by `SC_ACTORS_MAX_NPCS` per load, including accepted-removal tickets. Normal unload requests cleanup once; host owner-release cleanup remains authoritative. Native faults require restart, not safe reload/recovery. Crew and NPC share public catalog parsing with independent ownership; legacy `src/npc.cpp` is untouched and is not a fallback. See [SDK workflows](sdk-workflows.md) and [plugin README](../plugins/npc/README.md). **In-game acceptance: NOT RUN.**
 
 ## Build (F6)
 
-- Free build mode with 3728 buildable objects in 18 groups (`buildables.txt`).
-- Prefabs show as a flag while the camera moves, then as the real building once it stops.
-- **Undo** and **Clear base** remove what you placed.
+- Interactive build mode (F6, free camera, aiming, preview) is **not available** in the current release: the external build plugin ships `build.place`, `build.undo` and `build.clear` only, and none has been run in game.
+- The historical mode used 3728 buildable objects in 18 groups (`buildables.txt`); prefabs showed as a flag while the camera moved, then as the real building.
+- **Undo** and **Clear base** are meant to remove what you placed (not run in game).
 
 ### Build mode and `game.entities`
 
@@ -75,21 +105,24 @@ If `game.world` isn't published or a capability isn't ready on your game build, 
 
 ## Contracts
 
-`contract_scripts.txt` lists the 796 contracts that run without any of CIG's mission scripts (hauling and similar). The mobiGlas list leaves out Pyro and Nyx contracts and anything named test, debug or tutorial (`src/contracts.cpp` `Listable`). `mod.log` records the counts at startup: `[contracts] N contracts known; M run ...`.
+`contract_scripts.txt` lists the 796 contracts that are meant to run without any of CIG's mission scripts (hauling and similar); listing, accept, completion and rewards are not verified in game on the current host engine. The mobiGlas list leaves out Pyro and Nyx contracts and anything named test, debug or tutorial (`src/contracts.cpp` `Listable`). `mod.log` records the counts at startup: `[contracts] N contracts known; M run ...`.
 
 This repository ships none of CIG's Subsumption mission scripts. Contracts that need them (bounty, delivery-with-combat, salvage and others) are not offered.
 
 ## Natural mining
 
-Experimental, and off by default: `mining = on` in `sc-offline.ini` (see [launcher](launcher.md#sc-offlineini)). The `mining` built-in detours the game's `CBiomeBuilder::BuildLargeScaleEcoSystem`, the function that builds each ecosystem cell around you. A cell that has built only its physics (rule flags `0x6`) is passed to the game with the spawning bit set (`0xE`), so the game builds its harvestable rocks as it does online. Only that flag changes: the game's own provider, location and depletion checks, transforms and materials still decide what appears, and nothing is spawned, edited or written by the mod. It acts only for the builder's cell path (type 0), cells whose harvestable LOD is not built yet, and while the offline session is up and the game's online flag is 0. It needs sco-core's `game.mining` capability (the `mining.cell` row, found in any game build); without it `mining.status` is unavailable and `mod.log` says so.
+The external `mining` SDK consumer owns `mining.status` and requested `enabled`/`debug` settings, both off by default. Host ini and `SC_OFFLINE_MINING*` switches no longer enable mining. Deliberate offline import and build instructions: [mining plugin](../plugins/mining/README.md).
 
-`mining.status` reports the state (off, unavailable, waiting for the offline session, active) and how many cells were seen and promoted. `mining_debug = on` also writes `[mining/trace]` lines to `mod.log` while the counts change: cells seen, promoted, why others were skipped, and read faults. A read fault switches natural mining off until you restart.
-
-The idea and the working native contract come from the `junikka/sc-offline-mining` fork (GPL-3.0). It confirmed in game, on an earlier game build, that natural Titanium (Ore) is highlighted in mining mode, shows its composition, responds to the mining laser and can be extracted. This built-in is a port onto sco-core's row for 4.10.196 and is not yet tested in game: see the pull request for the steps. Leaving and returning to an area, depletion and persistence across restarts are unverified.
+The game pack owns the bounded `game.mining` service, cell hook and fresh offline/EAC/network/target admission. This conversion's native bridge remains unavailable until engine/admission verification; no private fallback or automatic import exists. Requested intent is not active gameplay. Windows/native and in-game behavior remain unverified.
 
 ## Squadron 42
 
-The first time you open the tab, it shows a spoiler warning. **OK** opens the tab and **Back** returns to the first tab.
+
+The external [loadout development module](../plugins/loadout/README.md) owns the SQ42 spoiler warning and selection state. Its optional renderer-neutral panel requires the newer `sco.widgets` host service; commands work without that renderer. The following historical behavior is superseded by the module boundary: outfit/head/material and implicit-default parity is pending G6 extensions, four settings are **read-only real reads** (unknown on failed/absent provider), ordinary shortcuts invoke `spawn.ship_options`/`build.place`, enemy wings stay deferred, and arbitrary console execution **refuses**. No SQ42 cvar writes or `USER.cfg` edits are approved. Neither the pin nor production adapters are promoted by this change.
+
+### Historical SQ42 controls (not active)
+
+The old tab was removed from host build inputs and retained under `legacy/loadout`; its description below is historical, not an assertion of current available behavior.
 
 - **Outfits**: a searchable list of 35 outfits from `outfits.txt`. Pick one, then press **Wear SQ42 outfit**. Outfits that don't name a head use the default face. Unknown item names are skipped when the list loads, and `mod.log` counts them. **SQ42 visor HUD** changes the lens display the next time you press Equip or wear an outfit.
 - **Settings**: four toggles, each with a tooltip: SQ42 auto targeting, visor mini-map, visor greebles, and the SQ42 frontend menu. They are greyed out until the game's current value has been read. They reset when the session ends, and nothing is written to `USER.cfg`.
@@ -111,31 +144,33 @@ The Gladius' new quantum drive (hold Caps Lock, or B for NAV mode then hold left
 
 ## Plugins
 
-sc-offline can load plugins built with the [sco SDK](https://github.com/scubamount/sco-core/blob/main/sdk/README.md): native DLLs, Lua scripts and data packs. Loading is **on by default** (`plugins = on` in `sc-offline.ini`); sc-offline ships `discord` (on) and `creative` (off).
+sc-offline can load plugins built with the [sco SDK](https://github.com/scuba-sc/sco-core/blob/main/sdk/README.md): native DLLs, Lua scripts and data packs. Loading is **on by default** (`plugins = on` in `sc-offline.ini`); the current release recipe stages external native IDs `spawn`, `crew`, `build`, `npc`, `inspector`, `teleport`, `quantum` (on), `discord` and `creative` (off). Other external implementations await staging; [status](status.md) distinguishes source implementation from distribution. None has a hidden built-in fallback.
 
 1. Keep `plugins = on` in `sc-offline.ini`.
 2. Put each plugin in its own folder, `data/plugins/<id>/`, with its `plugin.ini` (for example `data/plugins/hello/plugin.ini` and `hello.dll`). The SDK's examples (`hello`, `greeter`, `travel_pack`) are ready to copy.
 3. Start the game. `mod.log` reports what was found, after the startup lines:
 
    ```
-   [plugin] 13 found, 12 loaded (plugins = on)
-   [plugin] teleport <version> builtin loaded
-   [plugin] spawn <version> builtin loaded
+   [plugin] <found> found, <loaded> loaded (plugins = on)
+   [plugin] contracts <version> builtin loaded
+   [plugin] spawn <version> native loaded
    ...
    [plugin] contracts <version> builtin loaded
    [plugin] creative <version> <kind> disabled
-   [plugin] discord <version> native loaded
+   [plugin] discord <version> native disabled
+   [plugin] npc 1.1.0 native loaded
+   [plugin] inspector 1.0.0 native loaded
    [plugin] greeter 1.0.0 lua loaded
    ...
    ```
 
-   Here the ten built-ins, `creative` (found, but not loaded while its `disabled` marker is there), `discord` and `greeter` make 13 found, 12 loaded. A plugin that can't load is listed with the reason (`refused: built for api 2.0`, `missing capability 'teleport'`, ...); the others still load. To switch one plugin off, put an empty file named `disabled` in its folder (the launcher's Plugins page does the same, see [launcher.md](launcher.md#the-plugins-page)).
+   This illustrative report uses placeholders: the actual counts include installed native/data folders and the two remaining built-ins (contracts, mining), not the superseded nine-built-in inventory. Actual counts and refusals depend on the installed folders and capabilities. A plugin that can't load is listed with the reason (`refused: built for api 2.0`, `missing capability 'teleport'`, ...); the others still load. To switch one plugin off, put an empty file named `disabled` in its folder (the launcher's Plugins page does the same, see [launcher.md](launcher.md#the-plugins-page)).
 
-With `plugins = off`, `mod.log` shows `[plugin] 10 found, 10 loaded (plugins = off)`: only the ten built-in plugins load (two more in a build with the optional bridges).
+With `plugins = off`, only the two remaining built-ins (contracts, mining) are registered; external modules, optional bridges and data packs do not load. There is no hidden NPC or inspector implementation. The migration denominator remains 13 baseline features plus two separately counted optional bridges.
 
 ### Built-in plugins
 
-sc-offline's features are ten plugins compiled into `dinput8.dll`: `teleport`, `spawn`, `crew`, `loadout`, `npc`, `quantum`, `build`, `contracts`, `mining` and `multiplayer`, loaded in that order. They load first, with `plugins` on or off, and are listed as `builtin` in the `[plugin]` report (`[plugin] loaded teleport <version> (api 1.1) built in`). Most run their feature's per-tick work from a `tick` subscription (`npc` has none), so a fault there switches that feature off (`[plugin] <id> ... crashed`) instead of crashing the game. Each built-in also draws its own tabs in the menu through sco-core's `sco.ui` service, and binds its keys there: `build` binds F6, and `teleport` binds F7 and F8. The menu looks and works as before. A fault while a tab is drawn switches off only the built-in that owns it, along with its tabs. Their commands are the ones plugins call through the SDK's `invoke`; a command that ran but couldn't do it (an unknown name, a list not loaded yet) answers `failed` with the reason:
+Only `contracts` and `mining` remain registered built-ins in the current host. The command inventory below includes historical requests and current external IDs; use each plugin README and [status](status.md) for supported routes. The following built-in-era lifecycle description is historical, not current feature registration: They load first, with `plugins` on or off, and are listed as `builtin` in the `[plugin]` report (`[plugin] loaded teleport <version> (api 1.1) built in`). Most run their feature's per-tick work from a `tick` subscription, so a fault there switches that feature off (`[plugin] <id> ... crashed`) instead of crashing the game. Each built-in also draws its own tabs in the menu through sco-core's `sco.ui` service, and binds its keys there: `build` binds F6, and `teleport` binds F7 and F8. The external NPCs tab now uses public widgets; existing shortcut ownership remains with the respective external modules. A fault while a tab is drawn switches off only the built-in that owns it, along with its tabs. Their commands are the ones plugins call through the SDK's `invoke`; a command that ran but couldn't do it (an unknown name, a list not loaded yet) answers `failed` with the reason:
 
 | Command | Does | Key |
 | --- | --- | --- |
@@ -148,8 +183,6 @@ sc-offline's features are ten plugins compiled into `dinput8.dll`: `teleport`, `
 | `crew.fill <npc>` | Puts an NPC of this archetype (`npcs.txt`) in every empty, usable seat of the target ship and says how many seats it skipped | |
 | `crew.clear` | Removes the NPCs `crew.fill` added to the target ship | |
 | `crew.power_on` | Sends the game's Flight Ready event to the target ship | |
-| `npc.spawn <npc> <count>` | Spawns 1 to 10 NPCs of an archetype (`npcs.txt`) about 3 m in front of you, through the game pack's `game.actors`; an unknown archetype answers `failed` with the game pack's reason | |
-| `npc.clear` | Despawns the NPCs `npc.spawn` made (the crew's NPCs aren't included; `crew.clear` removes those) | |
 | `loadout.equip <items>` | Equips items from `items.txt` (separated by spaces or commas, one per slot; the other slots are empty, as in the gear menu) | |
 | `loadout.wear <outfit>` | Wears a Squadron 42 outfit from `outfits.txt` | |
 | `quantum.travel <place> <altitude>` | Teleports you to a place from the Travel tab, `<altitude>` m (100 to 20000) above the ground | |
@@ -166,7 +199,7 @@ sc-offline's features are ten plugins compiled into `dinput8.dll`: `teleport`, `
 | `multiplayer.leave` | Leaves the session (or stops hosting) | |
 | `multiplayer.goto <player>` | Teleports you next to that player's ghost | |
 
-Each built-in's commands are gated on a capability: `teleport`, `spawn.ship`, `loadout`, `quantum`, `build` and `contracts` (sc-offline's own rows, set in `SetFeatureCaps`); `game.vehicles.seats`, `game.vehicles.seat`, `game.vehicles.flight_ready` and `game.actors.despawn` for the `crew.*` commands; `game.actors.spawn_npc` and `game.actors.despawn` for `npc.spawn` and `npc.clear`; `game.mining` for `mining.status`; `sco.net` for `multiplayer.*`. One is missing when this game build's addresses for that feature aren't found, and the rest of the plugin system still starts. A built-in owns its id, command prefix and services, so a plugin folder named after one (`teleport`, `spawn`, `crew`, ...) is refused (`the id belongs to a built-in plugin`), whatever its kind.
+Each built-in's commands are gated on a capability: `teleport`, `spawn.ship`, `loadout`, `quantum`, `build` and `contracts` (sc-offline's own rows, set in `SetFeatureCaps`); `game.vehicles.seats`, `game.vehicles.seat`, `game.vehicles.flight_ready` and `game.actors.despawn` for the `crew.*` commands; `game.mining` for `mining.status`; `sco.net` for `multiplayer.*`. One is missing when this game build's addresses for that feature aren't found, and the rest of the plugin system still starts. A built-in owns its id, command prefix and services, so a plugin folder named after one (`teleport`, `spawn`, `crew`, ...) is refused (`the id belongs to a built-in plugin`), whatever its kind.
 
 The `spawn` built-in's tick runs the Vehicles tab's spawns and the seat job that puts you in a seat; the `crew` built-in's runs the Crew tab's own seat actions (still the spawner's seat code) and the seat jobs of the `crew.*` commands, which seat through `game.vehicles`. For plugin authors sco-core's game pack publishes `spawn.entities` 1.2 (the `spawn` built-in published it before, with the same table): a C function table to spawn an entity class near you, look up your entity and ship ids, ask whether an entity id still resolves in the game (`entity_alive`, 1.1), and (new in 1.2) move and turn an entity in the world frame or a zone's frame (`set_entity_transform`), without going through command replies. A plugin may move only what it spawned itself through `spawn_as` (1.2: `spawn_near_player` with the plugin's handle; what `spawn_near_player` and `spawn.ship` spawn belongs to nobody), forgotten when that plugin unloads, or your own vehicle once ASOP registers it as retrieved or delivered by ATC. A plugin built against 1.0 or 1.1 keeps working; one that uses a later function checks the table's `size` first. Its header is [`sc_spawn.h`](../external/sco-core/include/sc_spawn.h), shipped in sco-core's SDK; find it with `query_service` (sco_api 1.1). A plugin runs its own code in the game, so only install plugins you trust.
 
@@ -177,6 +210,12 @@ sco-core's game pack publishes `teleport.spatial` 1.0 (since game pack 0.1.0; th
 A plugin can add its own menu tab (drawn with sc-offline's ImGui), a badge beside the tab title, and an overlay. It can also bind a free key chord such as `ctrl+alt+9` to any command. sc-offline keeps **M** and build mode's keys for itself. See [plugin-ui.md](plugin-ui.md) for the tab order, how to draw, and the full key table.
 
 When you quit the game (the menu's Quit, or the `quit` console command), plugins get `game.exit` and are then unloaded, newest first and built-ins last, before the game exits. `mod.log` shows `[app] game closing (CSystem::Quit): game.exit, unloading plugins` followed by one `[plugin] unloaded <id>` line per plugin. If the game crashes or is killed (Task Manager, `taskkill`), plugins get no `game.exit` and aren't unloaded; don't rely on it to save anything that matters.
+
+### The inspector plugin
+
+`data/plugins/inspector/plugin.ini` and `inspector.dll` ship enabled, with no `disabled` marker. Keep `plugins = on`; the launcher's Plugins page can disable the folder for the next game start. `inspector.read` reads player actor/entity IDs, health and zone-local transform through public SDK services. Missing providers, absent player, invalid data and unknown maximum health are reported as unavailable/unknown, not fabricated zeroes. It performs no mutation and registers no menu tab or hotkey. The restricted Lua example is non-default, with its own `inspector_lua` ID; it is not another baseline feature or release default. Build/check/install: [SDK workflows](sdk-workflows.md), [plugin README](../plugins/inspector/README.md). **Not run in game.**
+
+The [13-feature migration target](decisions.md) is policy, not completion: steps 1B/1C remove inspector and NPC built-in registrations, with the current two-built-in/six-staged-external boundary reconciled in [status](status.md). Creative stays off. Discord folder metadata is off under step 1D; manually enabling it exposes only refused `discord.status`, not presence ([review](../plugins/discord/README.md)).
 
 ### The creative plugin
 
@@ -215,10 +254,10 @@ Two more built-ins link the game to another game on the same PC through sco-core
 
 These need RSI's servers, and the mod doesn't replace them:
 
-- Character creation and customization: the main menu is skipped. Not planned ([#24](https://github.com/scubamount/sc-offline/issues/24)).
+- Character creation and customization: the main menu is skipped. Not planned ([#24](https://github.com/scuba-sc/sc-offline/issues/24)).
 - The mobiGlas vehicle manager lists stored and retrieved ships but can't select them. Use a ship terminal (see [Ship terminals, hangars and ATC](#ship-terminals-hangars-and-atc)) or the **Vehicles** tab.
 - Your account's ships, items and hangar.
-- Choosing a spawn location. You start at the game's own spawn, or over Daymar with `start = Daymar` (see [launcher.md](launcher.md#sc-offlineini)).
+- Choosing a spawn location. The current external spawn module refuses destination startup; the retained `start = Daymar` setting does not enable the old timed arrival or boarding route (see [launcher.md](launcher.md#sc-offlineini)).
 
 ## Not verified in game
 

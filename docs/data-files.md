@@ -9,14 +9,91 @@ Everything the menu reads is plain text in `data/`. Most files explain their own
 | `ships.txt` | 1102 spawnable vehicles |
 | `npcs.txt` | 2239 NPC archetypes |
 | `items.txt` | 1489 gear items, in ten slot sections |
+| `loadout_slots.txt` | Optional catalogue: 344 public logical weapon/attachment/tool choices in fourteen explicit target sections; copy into an enabled data pack to use it |
 | `buildables.txt` | 3728 objects in 18 groups, for Build mode and the Squadron 42 Spawn section |
 | `outfits.txt` | 35 outfits: each is a `[name]` line, then one line per piece |
 | `locations.txt` | Places for the Travel tab: system, name, entity, radius |
 | `contract_scripts.txt` | The 796 contracts that run without any CIG mission script; see [features.md](features.md#contracts). |
-| `builtin/quantum/datacore/quantum_drive.toml` | The new quantum drive's game data, applied as the game loads (see [features.md](features.md#logging)) |
+| `plugins/quantum_drive/datacore/quantum_drive.toml` | The new quantum drive's game data, applied as the game loads (see [features.md](features.md#logging)) |
 | `OfflineDB/default_1.xml` | The starting loadout. The launcher copies it to `user\client\0` |
-| `plugins\discord\` | The Discord status plugin: `plugin.ini` and `discord.dll`, on by default (see [launcher.md](launcher.md#discord-status)) |
+| `plugins\discord\` | The blocked Discord status plugin: `plugin.ini`, `disabled` and `discord.dll`, off pending transport/field approval (see [launcher.md](launcher.md#discord-status)) |
 | `plugins\creative\` | The optional creative plugin: `plugin.ini`, `creative.dll` and an empty `disabled` marker (off until you switch it on in the launcher's Plugins page; see [features.md](features.md#the-creative-plugin)). Other plugins go in their own folder here with `plugins = on` |
+
+## Public picker catalog snapshots
+
+Release packaging and the CMake `picker_catalog` component install copies of
+`ships.txt` and `npcs.txt` in `data/plugins/picker_catalog/lists/`, with an ordinary
+data manifest. The external Vehicles, Crew and NPCs panels read these enabled
+startup snapshots through `sco.content`; original base files remain unchanged.
+Copy existing user-edited lists into the pack while stopped; there is no implicit
+base-file import or private-reader fallback. Restart after edits. Shared filter/
+paging and bounded ownership rules: [pickers.md](pickers.md).
+
+## Ordinary data packs and content access
+
+The external Loadout Player panel reads curated weapon/tool choices from exactly
+one enabled public `lists/loadout_slots.txt` List. The optional source catalogue
+is not installed by the Loadout component or imported from the top-level file.
+Copy it explicitly into an ordinary data pack while the host is stopped, then
+restart. `loadout.reload_slots` re-reads the copied startup snapshot; it does not
+refresh files on disk. Duplicate canonical Lists refuse as ambiguous. Logical
+target sections request equipment; they do not certify parent/item compatibility
+or engine ports. Format, attribution and unchanged-slot semantics:
+[curated Loadout selectors](../plugins/loadout/README.md#curated-weapon-and-tool-selectors).
+
+The external Quantum Travel consumer reads curated destinations from exactly
+one enabled public `lists/locations.txt` record in an ordinary data pack.
+Explicitly copy a user-owned curated list there while stopped; no automatic
+base-file import or production catalogue staging is added. Duplicate matching
+pack records refuse as ambiguous. The top-level `locations.txt` remains on disk
+but is not this consumer's input. Scan-generated `locations_found.txt` and
+bookmark storage keep their separate existing filesystem policy. Bounds and
+restart behavior: [Quantum curated destinations](../plugins/quantum/README.md#curated-destinations-from-an-ordinary-data-pack).
+
+The external Build module similarly reads exactly one enabled public
+`lists/buildables.txt` grouped list. Explicitly copy a user-owned list to an
+ordinary data pack while stopped and restart; the top-level `buildables.txt`
+remains untouched. Categories, global search, 64-row pages and SQ42 controls
+belong to the external owner. Missing, ambiguous or malformed lists refuse
+without a partial catalogue or raw-file fallback. No catalogue staging is added.
+Format, limits and ownership: [Build picker](../plugins/build/README.md#grouped-build-and-sq42-picker).
+
+`data/plugins/quantum_drive/plugin.ini` declares an ordinary `kind = data`
+pack, separate from native/built-in `quantum`. It has no entry or code dependency.
+`plugins = off`, a `disabled` marker, a missing/invalid manifest or discovery
+refusal leaves that pack stock; there is no synthesized built-in pack fallback.
+Restart after installing, disabling or editing packs. The old
+`data/builtin/quantum` path is no longer consumed; user edits there must be copied
+explicitly to the new pack while stopped (back up both first). Do not load both
+legacy and G1 host CryPak producers: the host composition adapter owns early
+DataCore discovery/application once integrated.
+
+The existing sco-core pipeline discovers folders in filename byte order and
+indexes files in relative-name byte order. DataCore writes later in that order
+win a field conflict, which core logs with both owners. `atomic = true` refuses
+all operations in a broken TOML file; it is **file** atomicity, not a filesystem
+transaction. A failed final splice plan passes stock bytes through CryPak. Core
+refuses unsafe/unreadable indexed packs and propagates dependency refusal.
+Startup packs must not depend on not-yet-loaded code providers. Do not edit files
+while startup is indexing them.
+
+G14 supplies public copied list/script bytes via `sco.content` (4096 items,
+1 MiB/file, 16 MiB total). External spawn exposes `spawn.pack_list <ordinal>`
+for `lists/ships.txt` using only that table; duplicate files remain independently
+selectable. No plugin gets host paths, private ContentIndex access or script
+execution from this route. It is additive: **all seven base list files above stay
+in place**, unchanged, with no automatic import, deletion or merge. Other feature
+pack formats are not newly claimed as supported.
+
+Owner-local validation commands (not executed for this change):
+
+```sh
+sco-dcb lint data/plugins/quantum_drive
+sco-dcb check /path/to/legally-held/Game2.dcb data/plugins/quantum_drive
+```
+
+Do not upload extracted DCB/game data. These commands do not certify Windows
+CryPak timing or gameplay.
 
 ## Files the mod creates
 
@@ -61,15 +138,16 @@ When one of these files is present, `src/contracts.cpp` or `src/spawner.cpp` cha
 | Variable | Effect |
 | --- | --- |
 | `SC_OFFLINE_BOOT_MAP` | The boot map, from `boot_map` (default `PU_All`). |
-| `SC_OFFLINE_START_SHIP` | The ship you start in, from `start_ship` |
-| `SC_OFFLINE_START` | From `start`. `Daymar` starts you over Daymar |
+| `SC_OFFLINE_START_SHIP` | Retained legacy startup ship request from `start_ship`; current external destination startup is unavailable |
+| `SC_OFFLINE_START` | Retained legacy destination request from `start`; `Daymar` does not enable the current spawn module's deferred destination-startup route |
 | `SC_OFFLINE_PLUGINS` | From `plugins`: `on` loads plugins from `plugins\` beside the ship list (`data\plugins`); anything else is off |
 | `SC_OFFLINE_MULTIPLAYER` | From `multiplayer`: `off` switches the Multiplayer tab off; anything else (or unset) leaves it on |
 | `SC_OFFLINE_MULTIPLAYER_ALLOW` | From `multiplayer_allow`, checked by the launcher: extra IPv4 ranges a session may use |
 | `SC_OFFLINE_ASOP_FLEET_LIST` | From `asop_fleet_list`: `ships` lists `ships.txt` at the terminals; unset or anything else leaves the game's own list (with `asop` on) |
-| `SC_OFFLINE_MINING` | From `mining`: `on` (or `1`, `yes`, `true`) installs the natural-mining hook; unset or anything else is off. `SC_OFFLINE_MINING_DEBUG` (from `mining_debug`) the same for the `[mining/trace]` lines |
+| `SC_OFFLINE_MINING` | Legacy import-only preference; ignored by the runtime. `SC_OFFLINE_MINING_DEBUG` likewise. Explicit `--environment` import is documented in [mining](../plugins/mining/README.md). |
 | `SC_OFFLINE_ASOP` | From `asop`: `off` (or `0`, `no`, `false`) leaves the ship terminals, hangars and ATC alone; unset or anything else is on |
 | `SC_OFFLINE_SHIPS_FILE` | Where the ship list is read from |
+| `SC_OFFLINE_REGISTRY_PROBE` | From `registry_probe`. `1` writes `registry-dump.txt` beside `mod.log` |
 | `SC_OFFLINE_SPAWN_FILE` | Where the F7 position is stored |
 | `SC_OFFLINE_MOD_LOG` | Where `mod.log` is written |
 | `SC_USER` | The game's `user\client\0` folder, which is how loadouts reach the game |
